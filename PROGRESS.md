@@ -1,5 +1,5 @@
 # PROGRESS
-## Current phase: 1A - Database (done; ready for 1B)
+## Current phase: 1 - Server core (done; ready for Phase 2)
 ## Done
 - Checked Python 3.12 and Git installation
 - Initialized Git repository (`main`) and created `phase-0-setup` branch
@@ -11,13 +11,15 @@
 - Added `tests/test_health.py`, `run.bat`, `run_tests.bat`, and `README.md`
 - Verified all 5 `pytest` tests pass and live server responds 200 on `/health` and `/`
 - Phase 1A: Created SQLAlchemy models (`server/app/models.py`), updated `server/app/db.py` (WAL, `foreign_keys=ON`, 10s `busy_timeout`, `synchronous=NORMAL`, `schema_version`, `init_db()`, `get_db()`), added Argon2 password helpers (`server/app/security.py`), added dev-only seed CLI (`server/app/seed.py`), added `tests/test_database.py`, updated `README.md`, and verified all 12 `pytest` tests pass
+- Phase 1B: Added strict `CBT_DEV=1` guard on dev mode and seeding, added `PyJWT` (`requirements.txt`), regex email validation and 8-hour JWT helpers (`server/app/security.py`, `server/app/config.py` with `CBT_JWT_SECRET` / `data/jwt.secret`), rotating file logging to `logs/server.log` (`server/app/logging_setup.py`), audit helper (`server/app/audit.py`), role guards (`server/app/deps.py`), branding & setup wizard routes (`server/app/routes_branding.py`), staff auth with IP rate limit, 6-failure lockout and optional password prompt (`server/app/routes_auth.py`), admin unlock & filtered/paged audit routes (`server/app/routes_admin.py`), updated `server/app/seed.py` default `NEW HORIZONS` branding with `setup_complete=True`, added `tests/test_phase1b.py` and `tools/smoke_check.py`, updated `README.md`, and verified all 20 `pytest` tests pass
 ## Next (in order)
-- Phase 1B: login, setup wizard, branding endpoint, roles, audit log, rotating logs
+- Phase 2: Admin portal
 ## Known problems
 - None
 ## How to run and test
 - Initialise DB: `.venv\Scripts\python.exe -m server.app.db`
 - Seed DB (dev mode): `$env:CBT_DEV="1"; .\.venv\Scripts\python.exe -m server.app.seed` (add `--reset` to wipe and reload)
 - Run server: `run.bat` (or `.venv\Scripts\python.exe -m server.app.main`)
+- Run smoke check (server running with `CBT_DEV=1` and seeded DB): `.venv\Scripts\python.exe tools\smoke_check.py`
 - Run tests: `run_tests.bat` (or `.venv\Scripts\python.exe -m pytest`)
 - Regenerate fake data: `.venv\Scripts\python.exe tools\make_fake_data.py`

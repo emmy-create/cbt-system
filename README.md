@@ -55,9 +55,20 @@ Environment variables (optional):
 
 - `CBT_HOST` (default `0.0.0.0`)
 - `CBT_PORT` (default `8000`)
-- `CBT_DEV` (`1` enables `/docs`, `/redoc`, `/openapi.json`, and uvicorn reload; default `0`)
+- `CBT_DEV` (`1` enables `/docs`, `/redoc`, `/openapi.json`, uvicorn reload, and `server.app.seed`; default off)
+- `CBT_JWT_SECRET` (optional JWT signing secret; if unset, generated on first run in `data/jwt.secret`)
 
 Open `http://127.0.0.1:8000/` for the web page and `http://127.0.0.1:8000/health` for the health check.
+
+## Smoke check (live dev server)
+
+With the server running at `http://127.0.0.1:8000`, `CBT_DEV=1`, and the seeded database loaded:
+
+```bat
+.venv\Scripts\python.exe tools\smoke_check.py
+```
+
+This logs in as the seeded admin (`admin@example.test`), checks `/api/auth/me`, `/api/branding`, and `/api/admin/audit`, and prints `PASS` or `FAIL` for each check.
 
 ## Run tests
 

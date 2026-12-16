@@ -51,10 +51,10 @@ class InstitutionSettings(Base):
     __tablename__ = "institution_settings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(255), nullable=False, default="NEW HORIZONS CBT")
+    name: Mapped[str] = mapped_column(String(255), nullable=False, default="NEW HORIZONS")
     logo_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
     primary_colour: Mapped[str] = mapped_column(String(32), nullable=False, default="#1d4ed8")
-    accent_colour: Mapped[str] = mapped_column(String(32), nullable=False, default="#0f294a")
+    accent_colour: Mapped[str] = mapped_column(String(32), nullable=False, default="#ffffff")
     setup_complete: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     grade_scale_json: Mapped[str] = mapped_column(
         Text, nullable=False, default=lambda: json.dumps(DEFAULT_GRADE_SCALE)

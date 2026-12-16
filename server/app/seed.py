@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import secrets
 import sys
@@ -90,6 +91,8 @@ def seed_database(
     fake_data_path: Path | None = None,
 ) -> SeedSummary:
     """Load tools/fake_data.json into the database in dev mode."""
+    if settings is None and os.getenv("CBT_DEV", "").strip() != "1":
+        raise SeedError("Refusing to seed: CBT_DEV=1 is required.")
     cfg = settings or get_settings()
     if not cfg.dev:
         raise SeedError("Refusing to seed: CBT_DEV=1 is required.")
@@ -115,11 +118,18 @@ def seed_database(
         if existing_settings is None:
             session.add(
                 InstitutionSettings(
-                    name="NEW HORIZONS CBT",
+                    name="NEW HORIZONS",
+                    primary_colour="#1d4ed8",
+                    accent_colour="#ffffff",
                     release_secret=secrets.token_hex(32),
                     setup_complete=True,
                 )
             )
+        else:
+            existing_settings.name = existing_settings.name or "NEW HORIZONS"
+            existing_settings.primary_colour = existing_settings.primary_colour or "#1d4ed8"
+            existing_settings.accent_colour = existing_settings.accent_colour or "#ffffff"
+            existing_settings.setup_complete = True
 
         admin = User(
             role="ADMIN",

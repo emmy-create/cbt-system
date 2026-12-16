@@ -1,11 +1,36 @@
-"""Password hashing and policy validation helpers using Argon2."""
+"""Password hashing, email validation, and JWT token helpers."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import re
+from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+import jwt
+from jwt import InvalidTokenError
 
 
 MIN_PASSWORD_LENGTH = 9
+JWT_ALGORITHM = "HS256"
+EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _password_hasher = PasswordHasher()
+
+
+def normalize_email(email: str) -> str:
+    """Normalize an email address by stripping whitespace and lowercasing."""
+    return email.strip().lower()
+
+
+def validate_email(email: str) -> str | None:
+    """Validate an email address with a simple regex; return error or None."""
+    if not isinstance(email, str):
+        return "Invalid email address."
+    cleaned = email.strip()
+    if not cleaned or len(cleaned) > 255 or not EMAIL_REGEX.match(cleaned):
+        return "Invalid email address."
+    return None
 
 
 def validate_password_policy(password: str) -> str | None:
@@ -33,3 +58,26 @@ def verify_password(password: str, password_hash: str) -> bool:
         return _password_hasher.verify(password_hash, password)
     except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
+
+
+def create_access_token(
+    *,
+    user_id: int,
+    role: str,
+    secret: str,
+    expire_hours: int = 8,
+) -> str:
+    """Create a signed HS256 JWT access token for staff authentication."""
+    now = datetime.now(timezone.utc)
+    payload: dict[str, Any] = {
+        "sub": str(user_id),
+        "role": role,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(hours=expire_hours)).timestamp()),
+    }
+    return jwt.encode(payload, secret, algorithm=JWT_ALGORITHM)
+
+
+def decode_access_token(token: str, secret: str) -> dict[str, Any]:
+    """Decode and validate an HS256 JWT access token. Raises InvalidTokenError on failure."""
+    return jwt.decode(token, secret, algorithms=[JWT_ALGORITHM])
