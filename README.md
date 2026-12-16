@@ -17,6 +17,28 @@ Offline LAN-based Computer-Based Testing (CBT) system.
 .venv\Scripts\python.exe tools\make_fake_data.py
 ```
 
+## Database initialisation and seeding
+
+Create the SQLite tables and `schema_version` record:
+
+```bat
+.venv\Scripts\python.exe -m server.app.db
+```
+
+Load fake development data into `data\cbt.sqlite3` (requires `CBT_DEV=1`):
+
+```powershell
+$env:CBT_DEV="1"
+.\.venv\Scripts\python.exe -m server.app.seed
+```
+
+To wipe and re-seed in dev mode:
+
+```powershell
+$env:CBT_DEV="1"
+.\.venv\Scripts\python.exe -m server.app.seed --reset
+```
+
 ## Run the server
 
 ```bat
