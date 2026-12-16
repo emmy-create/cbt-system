@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+argon2-cffi
+python-multipart
+openpyxl
+pytest
+httpx

@@ -1,0 +1,234 @@
+/* CBT System design tokens and shared UI primitives */
+
+:root {
+  /* Brand and primary palette */
+  --color-navy: #0f294a;
+  --color-navy-dark: #0a1c34;
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-primary-soft: #eff6ff;
+
+  /* Surfaces and text */
+  --surface-page: #f4f7fb;
+  --surface-card: #ffffff;
+  --surface-muted: #f8fafc;
+  --border-subtle: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Four accent colours */
+  --accent-navy: #163a6b;
+  --accent-navy-soft: rgba(22, 58, 107, 0.10);
+  --accent-green: #16a34a;
+  --accent-green-soft: rgba(22, 163, 74, 0.12);
+  --accent-orange: #ea580c;
+  --accent-orange-soft: rgba(234, 88, 12, 0.12);
+  --accent-pink: #db2777;
+  --accent-pink-soft: rgba(219, 39, 119, 0.12);
+  --accent-neutral: #94a3b8;
+
+  /* Soft shadows tinted with each accent colour */
+  --shadow-default: 0 8px 24px -6px rgba(15, 41, 74, 0.10), 0 2px 6px -2px rgba(15, 41, 74, 0.05);
+  --shadow-navy: 0 10px 26px -6px rgba(22, 58, 107, 0.22), 0 3px 8px -2px rgba(22, 58, 107, 0.10);
+  --shadow-green: 0 10px 26px -6px rgba(22, 163, 74, 0.22), 0 3px 8px -2px rgba(22, 163, 74, 0.10);
+  --shadow-orange: 0 10px 26px -6px rgba(234, 88, 12, 0.22), 0 3px 8px -2px rgba(234, 88, 12, 0.10);
+  --shadow-pink: 0 10px 26px -6px rgba(219, 39, 119, 0.22), 0 3px 8px -2px rgba(219, 39, 119, 0.10);
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 9999px;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Typography */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--surface-page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Layout shell for setup/demo view */
+.page-header {
+  background: linear-gradient(135deg, var(--color-navy) 0%, var(--color-primary) 100%);
+  color: #ffffff;
+  padding: var(--space-6) var(--space-8);
+  box-shadow: var(--shadow-navy);
+}
+
+.page-header__inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.brand-subtitle {
+  margin: var(--space-1) 0 0;
+  font-size: 0.95rem;
+  opacity: 0.88;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background-color: #4ade80;
+}
+
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
+}
+
+.section-title {
+  margin: 0 0 var(--space-2);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.section-desc {
+  margin: 0 0 var(--space-6);
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-6);
+}
+
+/* Card with left coloured accent stripe and accent-tinted soft shadow */
+.card {
+  --card-accent: var(--accent-navy);
+  --card-accent-soft: var(--accent-navy-soft);
+  --card-shadow: var(--shadow-navy);
+
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-left: 5px solid var(--card-accent);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  box-shadow: var(--card-shadow);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+}
+
+.card--navy {
+  --card-accent: var(--accent-navy);
+  --card-accent-soft: var(--accent-navy-soft);
+  --card-shadow: var(--shadow-navy);
+}
+
+.card--green {
+  --card-accent: var(--accent-green);
+  --card-accent-soft: var(--accent-green-soft);
+  --card-shadow: var(--shadow-green);
+}
+
+.card--orange {
+  --card-accent: var(--accent-orange);
+  --card-accent-soft: var(--accent-orange-soft);
+  --card-shadow: var(--shadow-orange);
+}
+
+.card--pink {
+  --card-accent: var(--accent-pink);
+  --card-accent-soft: var(--accent-pink-soft);
+  --card-shadow: var(--shadow-pink);
+}
+
+.stat-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.stat-card__label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stat-card__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--card-accent-soft);
+  color: var(--card-accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.stat-card__value {
+  margin: 0 0 var(--space-2);
+  font-size: 2.25rem;
+  font-weight: 800;
+  color: var(--color-navy);
+  line-height: 1.1;
+}
+
+.stat-card__meta {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}

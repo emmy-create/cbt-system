@@ -1,0 +1,2635 @@
+{
+  "seed": 20260101,
+  "tutors": [
+    {
+      "id": 1,
+      "full_name": "Bram Alder",
+      "email": "tutor01@cbt-demo.example",
+      "department": "Systems Engineering",
+      "phone": "555-0101",
+      "status": "ACTIVE"
+    },
+    {
+      "id": 2,
+      "full_name": "Jora Alder",
+      "email": "tutor02@cbt-demo.example",
+      "department": "Computing Science",
+      "phone": "555-0102",
+      "status": "ACTIVE"
+    },
+    {
+      "id": 3,
+      "full_name": "Dalin Barrow",
+      "email": "tutor03@cbt-demo.example",
+      "department": "Applied Mathematics",
+      "phone": "555-0103",
+      "status": "ACTIVE"
+    },
+    {
+      "id": 4,
+      "full_name": "Maren Alder",
+      "email": "tutor04@cbt-demo.example",
+      "department": "Applied Physics",
+      "phone": "555-0104",
+      "status": "ACTIVE"
+    },
+    {
+      "id": 5,
+      "full_name": "Fenn Sutton",
+      "email": "tutor05@cbt-demo.example",
+      "department": "Biological Sciences",
+      "phone": "555-0105",
+      "status": "ACTIVE"
+    },
+    {
+      "id": 6,
+      "full_name": "Ivor Hale",
+      "email": "tutor06@cbt-demo.example",
+      "department": "Systems Engineering",
+      "phone": "555-0106",
+      "status": "ACTIVE"
+    },
+    {
+      "id": 7,
+      "full_name": "Quin Corbin",
+      "email": "tutor07@cbt-demo.example",
+      "department": "Computing Science",
+      "phone": "555-0107",
+      "status": "ACTIVE"
+    },
+    {
+      "id": 8,
+      "full_name": "Ivor Linden",
+      "email": "tutor08@cbt-demo.example",
+      "department": "Applied Mathematics",
+      "phone": "555-0108",
+      "status": "ACTIVE"
+    }
+  ],
+  "courses": [
+    {
+      "id": 1,
+      "code": "ENG101",
+      "title": "Introduction to Engineering Systems",
+      "department": "Systems Engineering",
+      "tutor_email": "tutor01@cbt-demo.example",
+      "registration_open": true
+    },
+    {
+      "id": 2,
+      "code": "CSC102",
+      "title": "Foundations of Computing",
+      "department": "Computing Science",
+      "tutor_email": "tutor02@cbt-demo.example",
+      "registration_open": true
+    },
+    {
+      "id": 3,
+      "code": "MTH103",
+      "title": "Discrete Mathematics",
+      "department": "Applied Mathematics",
+      "tutor_email": "tutor03@cbt-demo.example",
+      "registration_open": true
+    },
+    {
+      "id": 4,
+      "code": "PHY104",
+      "title": "Mechanics and Waves",
+      "department": "Applied Physics",
+      "tutor_email": "tutor04@cbt-demo.example",
+      "registration_open": true
+    },
+    {
+      "id": 5,
+      "code": "BIO105",
+      "title": "Cell Biology Basics",
+      "department": "Biological Sciences",
+      "tutor_email": "tutor05@cbt-demo.example",
+      "registration_open": true
+    }
+  ],
+  "students": [
+    {
+      "id": 1,
+      "matric_number": "25/ENG01/001",
+      "surname": "Kestrel",
+      "other_names": "Halen Isle",
+      "full_name": "Kestrel Halen Isle",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 2,
+      "matric_number": "25/CSC02/002",
+      "surname": "Vex",
+      "other_names": "Rhea Kaye",
+      "full_name": "Vex Rhea Kaye",
+      "department": "Computing Science",
+      "level": 100
+    },
+    {
+      "id": 3,
+      "matric_number": "25/MTH03/003",
+      "surname": "Corbin",
+      "other_names": "Bram Glen",
+      "full_name": "Corbin Bram Glen",
+      "department": "Applied Mathematics",
+      "level": 200
+    },
+    {
+      "id": 4,
+      "matric_number": "25/PHY04/004",
+      "surname": "Linden",
+      "other_names": "Zane Kaye",
+      "full_name": "Linden Zane Kaye",
+      "department": "Applied Physics",
+      "level": 500
+    },
+    {
+      "id": 5,
+      "matric_number": "25/BIO05/005",
+      "surname": "Kestrel",
+      "other_names": "Veda Kaye",
+      "full_name": "Kestrel Veda Kaye",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 6,
+      "matric_number": "25/ENG01/006",
+      "surname": "Vance",
+      "other_names": "Xara Briar",
+      "full_name": "Vance Xara Briar",
+      "department": "Systems Engineering",
+      "level": 400
+    },
+    {
+      "id": 7,
+      "matric_number": "25/CSC02/007",
+      "surname": "Barrow",
+      "other_names": "Talia Moss",
+      "full_name": "Barrow Talia Moss",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 8,
+      "matric_number": "25/MTH03/008",
+      "surname": "Alder",
+      "other_names": "Yori Vale",
+      "full_name": "Alder Yori Vale",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 9,
+      "matric_number": "25/PHY04/009",
+      "surname": "Mercer",
+      "other_names": "Xara Kaye",
+      "full_name": "Mercer Xara Kaye",
+      "department": "Applied Physics",
+      "level": 400
+    },
+    {
+      "id": 10,
+      "matric_number": "25/BIO05/010",
+      "surname": "Vex",
+      "other_names": "Zane Fern",
+      "full_name": "Vex Zane Fern",
+      "department": "Biological Sciences",
+      "level": 100
+    },
+    {
+      "id": 11,
+      "matric_number": "25/ENG01/011",
+      "surname": "Kestrel",
+      "other_names": "Elora Briar",
+      "full_name": "Kestrel Elora Briar",
+      "department": "Systems Engineering",
+      "level": 200
+    },
+    {
+      "id": 12,
+      "matric_number": "25/CSC02/012",
+      "surname": "Corbin",
+      "other_names": "Kael Crest",
+      "full_name": "Corbin Kael Crest",
+      "department": "Computing Science",
+      "level": 200
+    },
+    {
+      "id": 13,
+      "matric_number": "25/MTH03/013",
+      "surname": "Hale",
+      "other_names": "Maren Fern",
+      "full_name": "Hale Maren Fern",
+      "department": "Applied Mathematics",
+      "level": 500
+    },
+    {
+      "id": 14,
+      "matric_number": "25/PHY04/014",
+      "surname": "Bryn",
+      "other_names": "Soren Moss",
+      "full_name": "Bryn Soren Moss",
+      "department": "Applied Physics",
+      "level": 500
+    },
+    {
+      "id": 15,
+      "matric_number": "25/BIO05/015",
+      "surname": "Bryn",
+      "other_names": "Maren Dale",
+      "full_name": "Bryn Maren Dale",
+      "department": "Biological Sciences",
+      "level": 300
+    },
+    {
+      "id": 16,
+      "matric_number": "25/ENG01/016",
+      "surname": "Keene",
+      "other_names": "Quin Dale",
+      "full_name": "Keene Quin Dale",
+      "department": "Systems Engineering",
+      "level": 400
+    },
+    {
+      "id": 17,
+      "matric_number": "25/CSC02/017",
+      "surname": "Barrow",
+      "other_names": "Fenn Reed",
+      "full_name": "Barrow Fenn Reed",
+      "department": "Computing Science",
+      "level": 500
+    },
+    {
+      "id": 18,
+      "matric_number": "25/MTH03/018",
+      "surname": "Mercer",
+      "other_names": "Pria Oak",
+      "full_name": "Mercer Pria Oak",
+      "department": "Applied Mathematics",
+      "level": 300
+    },
+    {
+      "id": 19,
+      "matric_number": "25/PHY04/019",
+      "surname": "Ember",
+      "other_names": "Pria Dale",
+      "full_name": "Ember Pria Dale",
+      "department": "Applied Physics",
+      "level": 500
+    },
+    {
+      "id": 20,
+      "matric_number": "25/BIO05/020",
+      "surname": "Solis",
+      "other_names": "Quin Jade",
+      "full_name": "Solis Quin Jade",
+      "department": "Biological Sciences",
+      "level": 100
+    },
+    {
+      "id": 21,
+      "matric_number": "25/ENG01/021",
+      "surname": "Keene",
+      "other_names": "Bram Glen",
+      "full_name": "Keene Bram Glen",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 22,
+      "matric_number": "25/CSC02/022",
+      "surname": "Vance",
+      "other_names": "Elora Kaye",
+      "full_name": "Vance Elora Kaye",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 23,
+      "matric_number": "25/MTH03/023",
+      "surname": "Mercer",
+      "other_names": "Gara Glen",
+      "full_name": "Mercer Gara Glen",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 24,
+      "matric_number": "25/PHY04/024",
+      "surname": "Sutton",
+      "other_names": "Cora Vale",
+      "full_name": "Sutton Cora Vale",
+      "department": "Applied Physics",
+      "level": 300
+    },
+    {
+      "id": 25,
+      "matric_number": "25/BIO05/025",
+      "surname": "Bryn",
+      "other_names": "Pria Hart",
+      "full_name": "Bryn Pria Hart",
+      "department": "Biological Sciences",
+      "level": 300
+    },
+    {
+      "id": 26,
+      "matric_number": "25/ENG01/026",
+      "surname": "Ember",
+      "other_names": "Quin Hart",
+      "full_name": "Ember Quin Hart",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 27,
+      "matric_number": "25/CSC02/027",
+      "surname": "Alder",
+      "other_names": "Zane Kaye",
+      "full_name": "Alder Zane Kaye",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 28,
+      "matric_number": "25/MTH03/028",
+      "surname": "Mercer",
+      "other_names": "Yori Moss",
+      "full_name": "Mercer Yori Moss",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 29,
+      "matric_number": "25/PHY04/029",
+      "surname": "Hale",
+      "other_names": "Yori North",
+      "full_name": "Hale Yori North",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 30,
+      "matric_number": "25/BIO05/030",
+      "surname": "Mercer",
+      "other_names": "Maren Vale",
+      "full_name": "Mercer Maren Vale",
+      "department": "Biological Sciences",
+      "level": 100
+    },
+    {
+      "id": 31,
+      "matric_number": "25/ENG01/031",
+      "surname": "Keene",
+      "other_names": "Veda Briar",
+      "full_name": "Keene Veda Briar",
+      "department": "Systems Engineering",
+      "level": 200
+    },
+    {
+      "id": 32,
+      "matric_number": "25/CSC02/032",
+      "surname": "Alder",
+      "other_names": "Talia Jade",
+      "full_name": "Alder Talia Jade",
+      "department": "Computing Science",
+      "level": 300
+    },
+    {
+      "id": 33,
+      "matric_number": "25/MTH03/033",
+      "surname": "Vance",
+      "other_names": "Maren Oak",
+      "full_name": "Vance Maren Oak",
+      "department": "Applied Mathematics",
+      "level": 500
+    },
+    {
+      "id": 34,
+      "matric_number": "25/PHY04/034",
+      "surname": "Corbin",
+      "other_names": "Bram Isle",
+      "full_name": "Corbin Bram Isle",
+      "department": "Applied Physics",
+      "level": 300
+    },
+    {
+      "id": 35,
+      "matric_number": "25/BIO05/035",
+      "surname": "Frost",
+      "other_names": "Zane Ash",
+      "full_name": "Frost Zane Ash",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 36,
+      "matric_number": "25/ENG01/036",
+      "surname": "Bryn",
+      "other_names": "Halen Sage",
+      "full_name": "Bryn Halen Sage",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 37,
+      "matric_number": "25/CSC02/037",
+      "surname": "Linden",
+      "other_names": "Jora West",
+      "full_name": "Linden Jora West",
+      "department": "Computing Science",
+      "level": 100
+    },
+    {
+      "id": 38,
+      "matric_number": "25/MTH03/038",
+      "surname": "Vance",
+      "other_names": "Gara Crest",
+      "full_name": "Vance Gara Crest",
+      "department": "Applied Mathematics",
+      "level": 200
+    },
+    {
+      "id": 39,
+      "matric_number": "25/PHY04/039",
+      "surname": "Bryn",
+      "other_names": "Veda Crest",
+      "full_name": "Bryn Veda Crest",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 40,
+      "matric_number": "25/BIO05/040",
+      "surname": "Barrow",
+      "other_names": "Uren Sage",
+      "full_name": "Barrow Uren Sage",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 41,
+      "matric_number": "25/ENG01/041",
+      "surname": "Barrow",
+      "other_names": "Fenn Reed",
+      "full_name": "Barrow Fenn Reed",
+      "department": "Systems Engineering",
+      "level": 200
+    },
+    {
+      "id": 42,
+      "matric_number": "25/CSC02/042",
+      "surname": "Kestrel",
+      "other_names": "Kael Jade",
+      "full_name": "Kestrel Kael Jade",
+      "department": "Computing Science",
+      "level": 500
+    },
+    {
+      "id": 43,
+      "matric_number": "25/MTH03/043",
+      "surname": "Ember",
+      "other_names": "Cora Dale",
+      "full_name": "Ember Cora Dale",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 44,
+      "matric_number": "25/PHY04/044",
+      "surname": "Keene",
+      "other_names": "Gara Sage",
+      "full_name": "Keene Gara Sage",
+      "department": "Applied Physics",
+      "level": 400
+    },
+    {
+      "id": 45,
+      "matric_number": "25/BIO05/045",
+      "surname": "Alder",
+      "other_names": "Dalin Pine",
+      "full_name": "Alder Dalin Pine",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 46,
+      "matric_number": "25/ENG01/046",
+      "surname": "Tarn",
+      "other_names": "Wren Lake",
+      "full_name": "Tarn Wren Lake",
+      "department": "Systems Engineering",
+      "level": 500
+    },
+    {
+      "id": 47,
+      "matric_number": "25/CSC02/047",
+      "surname": "Ember",
+      "other_names": "Dalin Vale",
+      "full_name": "Ember Dalin Vale",
+      "department": "Computing Science",
+      "level": 300
+    },
+    {
+      "id": 48,
+      "matric_number": "25/MTH03/048",
+      "surname": "Marlowe",
+      "other_names": "Dalin Pine",
+      "full_name": "Marlowe Dalin Pine",
+      "department": "Applied Mathematics",
+      "level": 200
+    },
+    {
+      "id": 49,
+      "matric_number": "25/PHY04/049",
+      "surname": "Rowan",
+      "other_names": "Uren Kaye",
+      "full_name": "Rowan Uren Kaye",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 50,
+      "matric_number": "25/BIO05/050",
+      "surname": "Sutton",
+      "other_names": "Nolan Glen",
+      "full_name": "Sutton Nolan Glen",
+      "department": "Biological Sciences",
+      "level": 100
+    },
+    {
+      "id": 51,
+      "matric_number": "25/ENG01/051",
+      "surname": "Kestrel",
+      "other_names": "Cora Lake",
+      "full_name": "Kestrel Cora Lake",
+      "department": "Systems Engineering",
+      "level": 400
+    },
+    {
+      "id": 52,
+      "matric_number": "25/CSC02/052",
+      "surname": "Alder",
+      "other_names": "Pria Elm",
+      "full_name": "Alder Pria Elm",
+      "department": "Computing Science",
+      "level": 300
+    },
+    {
+      "id": 53,
+      "matric_number": "25/MTH03/053",
+      "surname": "Vex",
+      "other_names": "Elora Crest",
+      "full_name": "Vex Elora Crest",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 54,
+      "matric_number": "25/PHY04/054",
+      "surname": "Vex",
+      "other_names": "Xara Jade",
+      "full_name": "Vex Xara Jade",
+      "department": "Applied Physics",
+      "level": 400
+    },
+    {
+      "id": 55,
+      "matric_number": "25/BIO05/055",
+      "surname": "Ember",
+      "other_names": "Dalin Kaye",
+      "full_name": "Ember Dalin Kaye",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 56,
+      "matric_number": "25/ENG01/056",
+      "surname": "Tarn",
+      "other_names": "Orin West",
+      "full_name": "Tarn Orin West",
+      "department": "Systems Engineering",
+      "level": 100
+    },
+    {
+      "id": 57,
+      "matric_number": "25/CSC02/057",
+      "surname": "Linden",
+      "other_names": "Lina West",
+      "full_name": "Linden Lina West",
+      "department": "Computing Science",
+      "level": 100
+    },
+    {
+      "id": 58,
+      "matric_number": "25/MTH03/058",
+      "surname": "Hale",
+      "other_names": "Wren Lake",
+      "full_name": "Hale Wren Lake",
+      "department": "Applied Mathematics",
+      "level": 500
+    },
+    {
+      "id": 59,
+      "matric_number": "25/PHY04/059",
+      "surname": "Alder",
+      "other_names": "Ivor Oak",
+      "full_name": "Alder Ivor Oak",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 60,
+      "matric_number": "25/BIO05/060",
+      "surname": "Solis",
+      "other_names": "Maren North",
+      "full_name": "Solis Maren North",
+      "department": "Biological Sciences",
+      "level": 200
+    },
+    {
+      "id": 61,
+      "matric_number": "25/ENG01/061",
+      "surname": "Vance",
+      "other_names": "Wren Lake",
+      "full_name": "Vance Wren Lake",
+      "department": "Systems Engineering",
+      "level": 100
+    },
+    {
+      "id": 62,
+      "matric_number": "25/CSC02/062",
+      "surname": "Solis",
+      "other_names": "Talia Glen",
+      "full_name": "Solis Talia Glen",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 63,
+      "matric_number": "25/MTH03/063",
+      "surname": "Vance",
+      "other_names": "Talia Vale",
+      "full_name": "Vance Talia Vale",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 64,
+      "matric_number": "25/PHY04/064",
+      "surname": "Sutton",
+      "other_names": "Halen Briar",
+      "full_name": "Sutton Halen Briar",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 65,
+      "matric_number": "25/BIO05/065",
+      "surname": "Cairn",
+      "other_names": "Lina Elm",
+      "full_name": "Cairn Lina Elm",
+      "department": "Biological Sciences",
+      "level": 200
+    },
+    {
+      "id": 66,
+      "matric_number": "25/ENG01/066",
+      "surname": "Ember",
+      "other_names": "Jora Moss",
+      "full_name": "Ember Jora Moss",
+      "department": "Systems Engineering",
+      "level": 400
+    },
+    {
+      "id": 67,
+      "matric_number": "25/CSC02/067",
+      "surname": "Marlowe",
+      "other_names": "Bram Sage",
+      "full_name": "Marlowe Bram Sage",
+      "department": "Computing Science",
+      "level": 200
+    },
+    {
+      "id": 68,
+      "matric_number": "25/MTH03/068",
+      "surname": "Keene",
+      "other_names": "Dalin Pine",
+      "full_name": "Keene Dalin Pine",
+      "department": "Applied Mathematics",
+      "level": 200
+    },
+    {
+      "id": 69,
+      "matric_number": "25/PHY04/069",
+      "surname": "Cairn",
+      "other_names": "Ivor Glen",
+      "full_name": "Cairn Ivor Glen",
+      "department": "Applied Physics",
+      "level": 400
+    },
+    {
+      "id": 70,
+      "matric_number": "25/BIO05/070",
+      "surname": "Barrow",
+      "other_names": "Kael Fern",
+      "full_name": "Barrow Kael Fern",
+      "department": "Biological Sciences",
+      "level": 100
+    },
+    {
+      "id": 71,
+      "matric_number": "25/ENG01/071",
+      "surname": "Bryn",
+      "other_names": "Veda North",
+      "full_name": "Bryn Veda North",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 72,
+      "matric_number": "25/CSC02/072",
+      "surname": "Vex",
+      "other_names": "Rhea Kaye",
+      "full_name": "Vex Rhea Kaye",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 73,
+      "matric_number": "25/MTH03/073",
+      "surname": "Cairn",
+      "other_names": "Yori Jade",
+      "full_name": "Cairn Yori Jade",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 74,
+      "matric_number": "25/PHY04/074",
+      "surname": "Solis",
+      "other_names": "Orin Briar",
+      "full_name": "Solis Orin Briar",
+      "department": "Applied Physics",
+      "level": 500
+    },
+    {
+      "id": 75,
+      "matric_number": "25/BIO05/075",
+      "surname": "Dorn",
+      "other_names": "Fenn West",
+      "full_name": "Dorn Fenn West",
+      "department": "Biological Sciences",
+      "level": 500
+    },
+    {
+      "id": 76,
+      "matric_number": "25/ENG01/076",
+      "surname": "Rowan",
+      "other_names": "Bram Vale",
+      "full_name": "Rowan Bram Vale",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 77,
+      "matric_number": "25/CSC02/077",
+      "surname": "Linden",
+      "other_names": "Kael Sage",
+      "full_name": "Linden Kael Sage",
+      "department": "Computing Science",
+      "level": 300
+    },
+    {
+      "id": 78,
+      "matric_number": "25/MTH03/078",
+      "surname": "Mercer",
+      "other_names": "Pria Hart",
+      "full_name": "Mercer Pria Hart",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 79,
+      "matric_number": "25/PHY04/079",
+      "surname": "Tarn",
+      "other_names": "Dalin Sage",
+      "full_name": "Tarn Dalin Sage",
+      "department": "Applied Physics",
+      "level": 200
+    },
+    {
+      "id": 80,
+      "matric_number": "25/BIO05/080",
+      "surname": "Dorn",
+      "other_names": "Dalin Dale",
+      "full_name": "Dorn Dalin Dale",
+      "department": "Biological Sciences",
+      "level": 100
+    },
+    {
+      "id": 81,
+      "matric_number": "25/ENG01/081",
+      "surname": "Keene",
+      "other_names": "Lina Dale",
+      "full_name": "Keene Lina Dale",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 82,
+      "matric_number": "25/CSC02/082",
+      "surname": "Tarn",
+      "other_names": "Dalin Oak",
+      "full_name": "Tarn Dalin Oak",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 83,
+      "matric_number": "25/MTH03/083",
+      "surname": "Corbin",
+      "other_names": "Wren Isle",
+      "full_name": "Corbin Wren Isle",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 84,
+      "matric_number": "25/PHY04/084",
+      "surname": "Bryn",
+      "other_names": "Elora Dale",
+      "full_name": "Bryn Elora Dale",
+      "department": "Applied Physics",
+      "level": 400
+    },
+    {
+      "id": 85,
+      "matric_number": "25/BIO05/085",
+      "surname": "Sutton",
+      "other_names": "Kael Sage",
+      "full_name": "Sutton Kael Sage",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 86,
+      "matric_number": "25/ENG01/086",
+      "surname": "Frost",
+      "other_names": "Talia Ash",
+      "full_name": "Frost Talia Ash",
+      "department": "Systems Engineering",
+      "level": 200
+    },
+    {
+      "id": 87,
+      "matric_number": "25/CSC02/087",
+      "surname": "Ember",
+      "other_names": "Elora Elm",
+      "full_name": "Ember Elora Elm",
+      "department": "Computing Science",
+      "level": 200
+    },
+    {
+      "id": 88,
+      "matric_number": "25/MTH03/088",
+      "surname": "Rowan",
+      "other_names": "Xara Crest",
+      "full_name": "Rowan Xara Crest",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 89,
+      "matric_number": "25/PHY04/089",
+      "surname": "Rowan",
+      "other_names": "Maren Dale",
+      "full_name": "Rowan Maren Dale",
+      "department": "Applied Physics",
+      "level": 500
+    },
+    {
+      "id": 90,
+      "matric_number": "25/BIO05/090",
+      "surname": "Kestrel",
+      "other_names": "Elora West",
+      "full_name": "Kestrel Elora West",
+      "department": "Biological Sciences",
+      "level": 300
+    },
+    {
+      "id": 91,
+      "matric_number": "25/ENG01/091",
+      "surname": "Cairn",
+      "other_names": "Veda Ash",
+      "full_name": "Cairn Veda Ash",
+      "department": "Systems Engineering",
+      "level": 200
+    },
+    {
+      "id": 92,
+      "matric_number": "25/CSC02/092",
+      "surname": "Mercer",
+      "other_names": "Orin Vale",
+      "full_name": "Mercer Orin Vale",
+      "department": "Computing Science",
+      "level": 500
+    },
+    {
+      "id": 93,
+      "matric_number": "25/MTH03/093",
+      "surname": "Alder",
+      "other_names": "Uren Glen",
+      "full_name": "Alder Uren Glen",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 94,
+      "matric_number": "25/PHY04/094",
+      "surname": "Mercer",
+      "other_names": "Alden Vale",
+      "full_name": "Mercer Alden Vale",
+      "department": "Applied Physics",
+      "level": 500
+    },
+    {
+      "id": 95,
+      "matric_number": "25/BIO05/095",
+      "surname": "Cairn",
+      "other_names": "Pria Ash",
+      "full_name": "Cairn Pria Ash",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 96,
+      "matric_number": "25/ENG01/096",
+      "surname": "Mercer",
+      "other_names": "Yori Briar",
+      "full_name": "Mercer Yori Briar",
+      "department": "Systems Engineering",
+      "level": 200
+    },
+    {
+      "id": 97,
+      "matric_number": "25/CSC02/097",
+      "surname": "Vex",
+      "other_names": "Xara Briar",
+      "full_name": "Vex Xara Briar",
+      "department": "Computing Science",
+      "level": 500
+    },
+    {
+      "id": 98,
+      "matric_number": "25/MTH03/098",
+      "surname": "Kestrel",
+      "other_names": "Nolan Vale",
+      "full_name": "Kestrel Nolan Vale",
+      "department": "Applied Mathematics",
+      "level": 300
+    },
+    {
+      "id": 99,
+      "matric_number": "25/PHY04/099",
+      "surname": "Keene",
+      "other_names": "Pria Sage",
+      "full_name": "Keene Pria Sage",
+      "department": "Applied Physics",
+      "level": 500
+    },
+    {
+      "id": 100,
+      "matric_number": "25/BIO05/100",
+      "surname": "Mercer",
+      "other_names": "Talia North",
+      "full_name": "Mercer Talia North",
+      "department": "Biological Sciences",
+      "level": 100
+    },
+    {
+      "id": 101,
+      "matric_number": "25/ENG01/101",
+      "surname": "Bryn",
+      "other_names": "Pria Ash",
+      "full_name": "Bryn Pria Ash",
+      "department": "Systems Engineering",
+      "level": 200
+    },
+    {
+      "id": 102,
+      "matric_number": "25/CSC02/102",
+      "surname": "Frost",
+      "other_names": "Cora Hart",
+      "full_name": "Frost Cora Hart",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 103,
+      "matric_number": "25/MTH03/103",
+      "surname": "Ember",
+      "other_names": "Yori Oak",
+      "full_name": "Ember Yori Oak",
+      "department": "Applied Mathematics",
+      "level": 200
+    },
+    {
+      "id": 104,
+      "matric_number": "25/PHY04/104",
+      "surname": "Cairn",
+      "other_names": "Lina Isle",
+      "full_name": "Cairn Lina Isle",
+      "department": "Applied Physics",
+      "level": 300
+    },
+    {
+      "id": 105,
+      "matric_number": "25/BIO05/105",
+      "surname": "Alder",
+      "other_names": "Gara Dale",
+      "full_name": "Alder Gara Dale",
+      "department": "Biological Sciences",
+      "level": 200
+    },
+    {
+      "id": 106,
+      "matric_number": "25/ENG01/106",
+      "surname": "Linden",
+      "other_names": "Nolan West",
+      "full_name": "Linden Nolan West",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 107,
+      "matric_number": "25/CSC02/107",
+      "surname": "Rowan",
+      "other_names": "Soren Isle",
+      "full_name": "Rowan Soren Isle",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 108,
+      "matric_number": "25/MTH03/108",
+      "surname": "Tarn",
+      "other_names": "Quin Oak",
+      "full_name": "Tarn Quin Oak",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 109,
+      "matric_number": "25/PHY04/109",
+      "surname": "Linden",
+      "other_names": "Cora Ash",
+      "full_name": "Linden Cora Ash",
+      "department": "Applied Physics",
+      "level": 200
+    },
+    {
+      "id": 110,
+      "matric_number": "25/BIO05/110",
+      "surname": "Sutton",
+      "other_names": "Talia Elm",
+      "full_name": "Sutton Talia Elm",
+      "department": "Biological Sciences",
+      "level": 200
+    },
+    {
+      "id": 111,
+      "matric_number": "25/ENG01/111",
+      "surname": "Dorn",
+      "other_names": "Xara Ash",
+      "full_name": "Dorn Xara Ash",
+      "department": "Systems Engineering",
+      "level": 200
+    },
+    {
+      "id": 112,
+      "matric_number": "25/CSC02/112",
+      "surname": "Linden",
+      "other_names": "Talia Dale",
+      "full_name": "Linden Talia Dale",
+      "department": "Computing Science",
+      "level": 300
+    },
+    {
+      "id": 113,
+      "matric_number": "25/MTH03/113",
+      "surname": "Kestrel",
+      "other_names": "Kael West",
+      "full_name": "Kestrel Kael West",
+      "department": "Applied Mathematics",
+      "level": 200
+    },
+    {
+      "id": 114,
+      "matric_number": "25/PHY04/114",
+      "surname": "Cairn",
+      "other_names": "Quin Hart",
+      "full_name": "Cairn Quin Hart",
+      "department": "Applied Physics",
+      "level": 500
+    },
+    {
+      "id": 115,
+      "matric_number": "25/BIO05/115",
+      "surname": "Alder",
+      "other_names": "Yori North",
+      "full_name": "Alder Yori North",
+      "department": "Biological Sciences",
+      "level": 500
+    },
+    {
+      "id": 116,
+      "matric_number": "25/ENG01/116",
+      "surname": "Frost",
+      "other_names": "Dalin Elm",
+      "full_name": "Frost Dalin Elm",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 117,
+      "matric_number": "25/CSC02/117",
+      "surname": "Tarn",
+      "other_names": "Elora West",
+      "full_name": "Tarn Elora West",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 118,
+      "matric_number": "25/MTH03/118",
+      "surname": "Marlowe",
+      "other_names": "Pria Reed",
+      "full_name": "Marlowe Pria Reed",
+      "department": "Applied Mathematics",
+      "level": 500
+    },
+    {
+      "id": 119,
+      "matric_number": "25/PHY04/119",
+      "surname": "Tarn",
+      "other_names": "Elora Pine",
+      "full_name": "Tarn Elora Pine",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 120,
+      "matric_number": "25/BIO05/120",
+      "surname": "Hale",
+      "other_names": "Dalin Glen",
+      "full_name": "Hale Dalin Glen",
+      "department": "Biological Sciences",
+      "level": 500
+    },
+    {
+      "id": 121,
+      "matric_number": "25/ENG01/121",
+      "surname": "Solis",
+      "other_names": "Dalin Sage",
+      "full_name": "Solis Dalin Sage",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 122,
+      "matric_number": "25/CSC02/122",
+      "surname": "Corbin",
+      "other_names": "Soren Hart",
+      "full_name": "Corbin Soren Hart",
+      "department": "Computing Science",
+      "level": 500
+    },
+    {
+      "id": 123,
+      "matric_number": "25/MTH03/123",
+      "surname": "Vex",
+      "other_names": "Halen West",
+      "full_name": "Vex Halen West",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 124,
+      "matric_number": "25/PHY04/124",
+      "surname": "Linden",
+      "other_names": "Rhea Hart",
+      "full_name": "Linden Rhea Hart",
+      "department": "Applied Physics",
+      "level": 400
+    },
+    {
+      "id": 125,
+      "matric_number": "25/BIO05/125",
+      "surname": "Tarn",
+      "other_names": "Soren Pine",
+      "full_name": "Tarn Soren Pine",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 126,
+      "matric_number": "25/ENG01/126",
+      "surname": "Frost",
+      "other_names": "Alden Glen",
+      "full_name": "Frost Alden Glen",
+      "department": "Systems Engineering",
+      "level": 500
+    },
+    {
+      "id": 127,
+      "matric_number": "25/CSC02/127",
+      "surname": "Marlowe",
+      "other_names": "Orin Hart",
+      "full_name": "Marlowe Orin Hart",
+      "department": "Computing Science",
+      "level": 300
+    },
+    {
+      "id": 128,
+      "matric_number": "25/MTH03/128",
+      "surname": "Rowan",
+      "other_names": "Uren Lake",
+      "full_name": "Rowan Uren Lake",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 129,
+      "matric_number": "25/PHY04/129",
+      "surname": "Tarn",
+      "other_names": "Lina Ash",
+      "full_name": "Tarn Lina Ash",
+      "department": "Applied Physics",
+      "level": 300
+    },
+    {
+      "id": 130,
+      "matric_number": "25/BIO05/130",
+      "surname": "Marlowe",
+      "other_names": "Lina Ash",
+      "full_name": "Marlowe Lina Ash",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 131,
+      "matric_number": "25/ENG01/131",
+      "surname": "Ember",
+      "other_names": "Yori Isle",
+      "full_name": "Ember Yori Isle",
+      "department": "Systems Engineering",
+      "level": 400
+    },
+    {
+      "id": 132,
+      "matric_number": "25/CSC02/132",
+      "surname": "Vance",
+      "other_names": "Xara North",
+      "full_name": "Vance Xara North",
+      "department": "Computing Science",
+      "level": 200
+    },
+    {
+      "id": 133,
+      "matric_number": "25/MTH03/133",
+      "surname": "Bryn",
+      "other_names": "Nolan Pine",
+      "full_name": "Bryn Nolan Pine",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 134,
+      "matric_number": "25/PHY04/134",
+      "surname": "Alder",
+      "other_names": "Maren Oak",
+      "full_name": "Alder Maren Oak",
+      "department": "Applied Physics",
+      "level": 400
+    },
+    {
+      "id": 135,
+      "matric_number": "25/BIO05/135",
+      "surname": "Cairn",
+      "other_names": "Wren Dale",
+      "full_name": "Cairn Wren Dale",
+      "department": "Biological Sciences",
+      "level": 200
+    },
+    {
+      "id": 136,
+      "matric_number": "25/ENG01/136",
+      "surname": "Sutton",
+      "other_names": "Bram Vale",
+      "full_name": "Sutton Bram Vale",
+      "department": "Systems Engineering",
+      "level": 100
+    },
+    {
+      "id": 137,
+      "matric_number": "25/CSC02/137",
+      "surname": "Corbin",
+      "other_names": "Quin West",
+      "full_name": "Corbin Quin West",
+      "department": "Computing Science",
+      "level": 300
+    },
+    {
+      "id": 138,
+      "matric_number": "25/MTH03/138",
+      "surname": "Cairn",
+      "other_names": "Kael Sage",
+      "full_name": "Cairn Kael Sage",
+      "department": "Applied Mathematics",
+      "level": 500
+    },
+    {
+      "id": 139,
+      "matric_number": "25/PHY04/139",
+      "surname": "Tarn",
+      "other_names": "Alden North",
+      "full_name": "Tarn Alden North",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 140,
+      "matric_number": "25/BIO05/140",
+      "surname": "Linden",
+      "other_names": "Rhea Sage",
+      "full_name": "Linden Rhea Sage",
+      "department": "Biological Sciences",
+      "level": 200
+    },
+    {
+      "id": 141,
+      "matric_number": "25/ENG01/141",
+      "surname": "Vance",
+      "other_names": "Pria North",
+      "full_name": "Vance Pria North",
+      "department": "Systems Engineering",
+      "level": 500
+    },
+    {
+      "id": 142,
+      "matric_number": "25/CSC02/142",
+      "surname": "Sutton",
+      "other_names": "Alden Dale",
+      "full_name": "Sutton Alden Dale",
+      "department": "Computing Science",
+      "level": 500
+    },
+    {
+      "id": 143,
+      "matric_number": "25/MTH03/143",
+      "surname": "Marlowe",
+      "other_names": "Dalin Vale",
+      "full_name": "Marlowe Dalin Vale",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 144,
+      "matric_number": "25/PHY04/144",
+      "surname": "Barrow",
+      "other_names": "Bram Vale",
+      "full_name": "Barrow Bram Vale",
+      "department": "Applied Physics",
+      "level": 200
+    },
+    {
+      "id": 145,
+      "matric_number": "25/BIO05/145",
+      "surname": "Ember",
+      "other_names": "Ivor Glen",
+      "full_name": "Ember Ivor Glen",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 146,
+      "matric_number": "25/ENG01/146",
+      "surname": "Barrow",
+      "other_names": "Maren Ash",
+      "full_name": "Barrow Maren Ash",
+      "department": "Systems Engineering",
+      "level": 100
+    },
+    {
+      "id": 147,
+      "matric_number": "25/CSC02/147",
+      "surname": "Barrow",
+      "other_names": "Alden Dale",
+      "full_name": "Barrow Alden Dale",
+      "department": "Computing Science",
+      "level": 500
+    },
+    {
+      "id": 148,
+      "matric_number": "25/MTH03/148",
+      "surname": "Vance",
+      "other_names": "Rhea Isle",
+      "full_name": "Vance Rhea Isle",
+      "department": "Applied Mathematics",
+      "level": 500
+    },
+    {
+      "id": 149,
+      "matric_number": "25/PHY04/149",
+      "surname": "Kestrel",
+      "other_names": "Lina Crest",
+      "full_name": "Kestrel Lina Crest",
+      "department": "Applied Physics",
+      "level": 200
+    },
+    {
+      "id": 150,
+      "matric_number": "25/BIO05/150",
+      "surname": "Bryn",
+      "other_names": "Ivor Pine",
+      "full_name": "Bryn Ivor Pine",
+      "department": "Biological Sciences",
+      "level": 500
+    },
+    {
+      "id": 151,
+      "matric_number": "25/ENG01/151",
+      "surname": "Hale",
+      "other_names": "Rhea Briar",
+      "full_name": "Hale Rhea Briar",
+      "department": "Systems Engineering",
+      "level": 400
+    },
+    {
+      "id": 152,
+      "matric_number": "25/CSC02/152",
+      "surname": "Frost",
+      "other_names": "Yori Hart",
+      "full_name": "Frost Yori Hart",
+      "department": "Computing Science",
+      "level": 100
+    },
+    {
+      "id": 153,
+      "matric_number": "25/MTH03/153",
+      "surname": "Vex",
+      "other_names": "Ivor Jade",
+      "full_name": "Vex Ivor Jade",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 154,
+      "matric_number": "25/PHY04/154",
+      "surname": "Cairn",
+      "other_names": "Jora Pine",
+      "full_name": "Cairn Jora Pine",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 155,
+      "matric_number": "25/BIO05/155",
+      "surname": "Barrow",
+      "other_names": "Zane Kaye",
+      "full_name": "Barrow Zane Kaye",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 156,
+      "matric_number": "25/ENG01/156",
+      "surname": "Hale",
+      "other_names": "Soren Reed",
+      "full_name": "Hale Soren Reed",
+      "department": "Systems Engineering",
+      "level": 400
+    },
+    {
+      "id": 157,
+      "matric_number": "25/CSC02/157",
+      "surname": "Frost",
+      "other_names": "Veda Kaye",
+      "full_name": "Frost Veda Kaye",
+      "department": "Computing Science",
+      "level": 200
+    },
+    {
+      "id": 158,
+      "matric_number": "25/MTH03/158",
+      "surname": "Ember",
+      "other_names": "Zane Glen",
+      "full_name": "Ember Zane Glen",
+      "department": "Applied Mathematics",
+      "level": 300
+    },
+    {
+      "id": 159,
+      "matric_number": "25/PHY04/159",
+      "surname": "Keene",
+      "other_names": "Kael Reed",
+      "full_name": "Keene Kael Reed",
+      "department": "Applied Physics",
+      "level": 500
+    },
+    {
+      "id": 160,
+      "matric_number": "25/BIO05/160",
+      "surname": "Kestrel",
+      "other_names": "Dalin Sage",
+      "full_name": "Kestrel Dalin Sage",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 161,
+      "matric_number": "25/ENG01/161",
+      "surname": "Dorn",
+      "other_names": "Soren Sage",
+      "full_name": "Dorn Soren Sage",
+      "department": "Systems Engineering",
+      "level": 400
+    },
+    {
+      "id": 162,
+      "matric_number": "25/CSC02/162",
+      "surname": "Hale",
+      "other_names": "Pria North",
+      "full_name": "Hale Pria North",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 163,
+      "matric_number": "25/MTH03/163",
+      "surname": "Dorn",
+      "other_names": "Halen Oak",
+      "full_name": "Dorn Halen Oak",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 164,
+      "matric_number": "25/PHY04/164",
+      "surname": "Sutton",
+      "other_names": "Rhea Dale",
+      "full_name": "Sutton Rhea Dale",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 165,
+      "matric_number": "25/BIO05/165",
+      "surname": "Sutton",
+      "other_names": "Fenn Dale",
+      "full_name": "Sutton Fenn Dale",
+      "department": "Biological Sciences",
+      "level": 500
+    },
+    {
+      "id": 166,
+      "matric_number": "25/ENG01/166",
+      "surname": "Corbin",
+      "other_names": "Talia Briar",
+      "full_name": "Corbin Talia Briar",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 167,
+      "matric_number": "25/CSC02/167",
+      "surname": "Solis",
+      "other_names": "Bram Moss",
+      "full_name": "Solis Bram Moss",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 168,
+      "matric_number": "25/MTH03/168",
+      "surname": "Sutton",
+      "other_names": "Kael Kaye",
+      "full_name": "Sutton Kael Kaye",
+      "department": "Applied Mathematics",
+      "level": 300
+    },
+    {
+      "id": 169,
+      "matric_number": "25/PHY04/169",
+      "surname": "Vex",
+      "other_names": "Rhea Jade",
+      "full_name": "Vex Rhea Jade",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 170,
+      "matric_number": "25/BIO05/170",
+      "surname": "Hale",
+      "other_names": "Nolan Moss",
+      "full_name": "Hale Nolan Moss",
+      "department": "Biological Sciences",
+      "level": 500
+    },
+    {
+      "id": 171,
+      "matric_number": "25/ENG01/171",
+      "surname": "Kestrel",
+      "other_names": "Pria Moss",
+      "full_name": "Kestrel Pria Moss",
+      "department": "Systems Engineering",
+      "level": 100
+    },
+    {
+      "id": 172,
+      "matric_number": "25/CSC02/172",
+      "surname": "Barrow",
+      "other_names": "Veda Fern",
+      "full_name": "Barrow Veda Fern",
+      "department": "Computing Science",
+      "level": 300
+    },
+    {
+      "id": 173,
+      "matric_number": "25/MTH03/173",
+      "surname": "Keene",
+      "other_names": "Uren Oak",
+      "full_name": "Keene Uren Oak",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 174,
+      "matric_number": "25/PHY04/174",
+      "surname": "Sutton",
+      "other_names": "Soren Glen",
+      "full_name": "Sutton Soren Glen",
+      "department": "Applied Physics",
+      "level": 400
+    },
+    {
+      "id": 175,
+      "matric_number": "25/BIO05/175",
+      "surname": "Barrow",
+      "other_names": "Fenn Vale",
+      "full_name": "Barrow Fenn Vale",
+      "department": "Biological Sciences",
+      "level": 500
+    },
+    {
+      "id": 176,
+      "matric_number": "25/ENG01/176",
+      "surname": "Kestrel",
+      "other_names": "Alden Oak",
+      "full_name": "Kestrel Alden Oak",
+      "department": "Systems Engineering",
+      "level": 400
+    },
+    {
+      "id": 177,
+      "matric_number": "25/CSC02/177",
+      "surname": "Hale",
+      "other_names": "Maren Moss",
+      "full_name": "Hale Maren Moss",
+      "department": "Computing Science",
+      "level": 100
+    },
+    {
+      "id": 178,
+      "matric_number": "25/MTH03/178",
+      "surname": "Dorn",
+      "other_names": "Cora Hart",
+      "full_name": "Dorn Cora Hart",
+      "department": "Applied Mathematics",
+      "level": 400
+    },
+    {
+      "id": 179,
+      "matric_number": "25/PHY04/179",
+      "surname": "Corbin",
+      "other_names": "Zane Dale",
+      "full_name": "Corbin Zane Dale",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 180,
+      "matric_number": "25/BIO05/180",
+      "surname": "Solis",
+      "other_names": "Orin Lake",
+      "full_name": "Solis Orin Lake",
+      "department": "Biological Sciences",
+      "level": 200
+    },
+    {
+      "id": 181,
+      "matric_number": "25/ENG01/181",
+      "surname": "Vance",
+      "other_names": "Cora Elm",
+      "full_name": "Vance Cora Elm",
+      "department": "Systems Engineering",
+      "level": 500
+    },
+    {
+      "id": 182,
+      "matric_number": "25/CSC02/182",
+      "surname": "Linden",
+      "other_names": "Wren Pine",
+      "full_name": "Linden Wren Pine",
+      "department": "Computing Science",
+      "level": 300
+    },
+    {
+      "id": 183,
+      "matric_number": "25/MTH03/183",
+      "surname": "Alder",
+      "other_names": "Wren Glen",
+      "full_name": "Alder Wren Glen",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 184,
+      "matric_number": "25/PHY04/184",
+      "surname": "Marlowe",
+      "other_names": "Zane North",
+      "full_name": "Marlowe Zane North",
+      "department": "Applied Physics",
+      "level": 200
+    },
+    {
+      "id": 185,
+      "matric_number": "25/BIO05/185",
+      "surname": "Cairn",
+      "other_names": "Wren Glen",
+      "full_name": "Cairn Wren Glen",
+      "department": "Biological Sciences",
+      "level": 100
+    },
+    {
+      "id": 186,
+      "matric_number": "25/ENG01/186",
+      "surname": "Sutton",
+      "other_names": "Yori Jade",
+      "full_name": "Sutton Yori Jade",
+      "department": "Systems Engineering",
+      "level": 400
+    },
+    {
+      "id": 187,
+      "matric_number": "25/CSC02/187",
+      "surname": "Dorn",
+      "other_names": "Gara Crest",
+      "full_name": "Dorn Gara Crest",
+      "department": "Computing Science",
+      "level": 500
+    },
+    {
+      "id": 188,
+      "matric_number": "25/MTH03/188",
+      "surname": "Corbin",
+      "other_names": "Gara Kaye",
+      "full_name": "Corbin Gara Kaye",
+      "department": "Applied Mathematics",
+      "level": 200
+    },
+    {
+      "id": 189,
+      "matric_number": "25/PHY04/189",
+      "surname": "Rowan",
+      "other_names": "Bram Glen",
+      "full_name": "Rowan Bram Glen",
+      "department": "Applied Physics",
+      "level": 100
+    },
+    {
+      "id": 190,
+      "matric_number": "25/BIO05/190",
+      "surname": "Rowan",
+      "other_names": "Kael Hart",
+      "full_name": "Rowan Kael Hart",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 191,
+      "matric_number": "25/ENG01/191",
+      "surname": "Barrow",
+      "other_names": "Kael Glen",
+      "full_name": "Barrow Kael Glen",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 192,
+      "matric_number": "25/CSC02/192",
+      "surname": "Alder",
+      "other_names": "Xara Fern",
+      "full_name": "Alder Xara Fern",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 193,
+      "matric_number": "25/MTH03/193",
+      "surname": "Marlowe",
+      "other_names": "Dalin Sage",
+      "full_name": "Marlowe Dalin Sage",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 194,
+      "matric_number": "25/PHY04/194",
+      "surname": "Vance",
+      "other_names": "Zane Fern",
+      "full_name": "Vance Zane Fern",
+      "department": "Applied Physics",
+      "level": 200
+    },
+    {
+      "id": 195,
+      "matric_number": "25/BIO05/195",
+      "surname": "Kestrel",
+      "other_names": "Dalin Oak",
+      "full_name": "Kestrel Dalin Oak",
+      "department": "Biological Sciences",
+      "level": 400
+    },
+    {
+      "id": 196,
+      "matric_number": "25/ENG01/196",
+      "surname": "Cairn",
+      "other_names": "Pria Jade",
+      "full_name": "Cairn Pria Jade",
+      "department": "Systems Engineering",
+      "level": 300
+    },
+    {
+      "id": 197,
+      "matric_number": "25/CSC02/197",
+      "surname": "Mercer",
+      "other_names": "Wren Pine",
+      "full_name": "Mercer Wren Pine",
+      "department": "Computing Science",
+      "level": 400
+    },
+    {
+      "id": 198,
+      "matric_number": "25/MTH03/198",
+      "surname": "Marlowe",
+      "other_names": "Veda Elm",
+      "full_name": "Marlowe Veda Elm",
+      "department": "Applied Mathematics",
+      "level": 100
+    },
+    {
+      "id": 199,
+      "matric_number": "25/PHY04/199",
+      "surname": "Tarn",
+      "other_names": "Kael Vale",
+      "full_name": "Tarn Kael Vale",
+      "department": "Applied Physics",
+      "level": 200
+    },
+    {
+      "id": 200,
+      "matric_number": "25/BIO05/200",
+      "surname": "Alder",
+      "other_names": "Rhea Glen",
+      "full_name": "Alder Rhea Glen",
+      "department": "Biological Sciences",
+      "level": 500
+    }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "course_code": "ENG101",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[ENG101] Sample item #1: What is 18 multiplied by 7?",
+      "option_a": "124",
+      "option_b": "122",
+      "option_c": "132",
+      "option_d": "126",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 2,
+      "course_code": "CSC102",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[CSC102] Sample item #2: What is 5 multiplied by 9?",
+      "option_a": "43",
+      "option_b": "49",
+      "option_c": "45",
+      "option_d": "44",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 3,
+      "course_code": "MTH103",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[MTH103] Sample item #3: What is 8 multiplied by 3?",
+      "option_a": "30",
+      "option_b": "24",
+      "option_c": "32",
+      "option_d": "20",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 4,
+      "course_code": "PHY104",
+      "type": "TRUE_FALSE",
+      "text": "[PHY104] Sample statement #4: 8 + 12 equals 22.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 5,
+      "course_code": "BIO105",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[BIO105] Sample item #5: What is 25 multiplied by 6?",
+      "option_a": "148",
+      "option_b": "154",
+      "option_c": "156",
+      "option_d": "150",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 6,
+      "course_code": "ENG101",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[ENG101] Sample item #6: What is 3 multiplied by 15?",
+      "option_a": "44",
+      "option_b": "45",
+      "option_c": "47",
+      "option_d": "51",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 7,
+      "course_code": "CSC102",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[CSC102] Sample item #7: What is 13 multiplied by 11?",
+      "option_a": "143",
+      "option_b": "141",
+      "option_c": "147",
+      "option_d": "144",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 8,
+      "course_code": "MTH103",
+      "type": "TRUE_FALSE",
+      "text": "[MTH103] Sample statement #8: 14 + 10 equals 24.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 9,
+      "course_code": "PHY104",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[PHY104] Sample item #9: What is 3 multiplied by 15?",
+      "option_a": "43",
+      "option_b": "53",
+      "option_c": "45",
+      "option_d": "41",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 10,
+      "course_code": "BIO105",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[BIO105] Sample item #10: What is 19 multiplied by 8?",
+      "option_a": "151",
+      "option_b": "160",
+      "option_c": "154",
+      "option_d": "152",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 11,
+      "course_code": "ENG101",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[ENG101] Sample item #11: What is 8 multiplied by 4?",
+      "option_a": "40",
+      "option_b": "38",
+      "option_c": "32",
+      "option_d": "30",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 12,
+      "course_code": "CSC102",
+      "type": "TRUE_FALSE",
+      "text": "[CSC102] Sample statement #12: 13 + 10 equals 23.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 13,
+      "course_code": "MTH103",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[MTH103] Sample item #13: What is 15 multiplied by 11?",
+      "option_a": "167",
+      "option_b": "165",
+      "option_c": "171",
+      "option_d": "161",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 14,
+      "course_code": "PHY104",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[PHY104] Sample item #14: What is 22 multiplied by 4?",
+      "option_a": "88",
+      "option_b": "86",
+      "option_c": "96",
+      "option_d": "82",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 15,
+      "course_code": "BIO105",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[BIO105] Sample item #15: What is 23 multiplied by 4?",
+      "option_a": "94",
+      "option_b": "92",
+      "option_c": "96",
+      "option_d": "100",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 16,
+      "course_code": "ENG101",
+      "type": "TRUE_FALSE",
+      "text": "[ENG101] Sample statement #16: 4 + 11 equals 15.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 17,
+      "course_code": "CSC102",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[CSC102] Sample item #17: What is 11 multiplied by 7?",
+      "option_a": "71",
+      "option_b": "78",
+      "option_c": "77",
+      "option_d": "81",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 18,
+      "course_code": "MTH103",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[MTH103] Sample item #18: What is 11 multiplied by 14?",
+      "option_a": "148",
+      "option_b": "154",
+      "option_c": "156",
+      "option_d": "155",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 19,
+      "course_code": "PHY104",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[PHY104] Sample item #19: What is 7 multiplied by 5?",
+      "option_a": "39",
+      "option_b": "34",
+      "option_c": "36",
+      "option_d": "35",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 20,
+      "course_code": "BIO105",
+      "type": "TRUE_FALSE",
+      "text": "[BIO105] Sample statement #20: 13 + 2 equals 15.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 21,
+      "course_code": "ENG101",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[ENG101] Sample item #21: What is 19 multiplied by 6?",
+      "option_a": "114",
+      "option_b": "116",
+      "option_c": "120",
+      "option_d": "122",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 22,
+      "course_code": "CSC102",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[CSC102] Sample item #22: What is 9 multiplied by 11?",
+      "option_a": "101",
+      "option_b": "97",
+      "option_c": "99",
+      "option_d": "103",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 23,
+      "course_code": "MTH103",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[MTH103] Sample item #23: What is 12 multiplied by 6?",
+      "option_a": "66",
+      "option_b": "72",
+      "option_c": "73",
+      "option_d": "68",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 24,
+      "course_code": "PHY104",
+      "type": "TRUE_FALSE",
+      "text": "[PHY104] Sample statement #24: 3 + 2 equals 6.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 25,
+      "course_code": "BIO105",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[BIO105] Sample item #25: What is 15 multiplied by 12?",
+      "option_a": "174",
+      "option_b": "181",
+      "option_c": "180",
+      "option_d": "186",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 26,
+      "course_code": "ENG101",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[ENG101] Sample item #26: What is 16 multiplied by 2?",
+      "option_a": "32",
+      "option_b": "33",
+      "option_c": "40",
+      "option_d": "34",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 27,
+      "course_code": "CSC102",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[CSC102] Sample item #27: What is 17 multiplied by 9?",
+      "option_a": "152",
+      "option_b": "159",
+      "option_c": "149",
+      "option_d": "153",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 28,
+      "course_code": "MTH103",
+      "type": "TRUE_FALSE",
+      "text": "[MTH103] Sample statement #28: 19 + 10 equals 29.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 29,
+      "course_code": "PHY104",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[PHY104] Sample item #29: What is 19 multiplied by 15?",
+      "option_a": "285",
+      "option_b": "281",
+      "option_c": "283",
+      "option_d": "289",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 30,
+      "course_code": "BIO105",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[BIO105] Sample item #30: What is 9 multiplied by 10?",
+      "option_a": "90",
+      "option_b": "86",
+      "option_c": "88",
+      "option_d": "89",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 31,
+      "course_code": "ENG101",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[ENG101] Sample item #31: What is 8 multiplied by 8?",
+      "option_a": "68",
+      "option_b": "65",
+      "option_c": "64",
+      "option_d": "60",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 32,
+      "course_code": "CSC102",
+      "type": "TRUE_FALSE",
+      "text": "[CSC102] Sample statement #32: 18 + 8 equals 26.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 33,
+      "course_code": "MTH103",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[MTH103] Sample item #33: What is 3 multiplied by 3?",
+      "option_a": "5",
+      "option_b": "3",
+      "option_c": "9",
+      "option_d": "13",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 34,
+      "course_code": "PHY104",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[PHY104] Sample item #34: What is 21 multiplied by 5?",
+      "option_a": "105",
+      "option_b": "104",
+      "option_c": "101",
+      "option_d": "103",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 35,
+      "course_code": "BIO105",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[BIO105] Sample item #35: What is 17 multiplied by 15?",
+      "option_a": "261",
+      "option_b": "255",
+      "option_c": "256",
+      "option_d": "263",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 36,
+      "course_code": "ENG101",
+      "type": "TRUE_FALSE",
+      "text": "[ENG101] Sample statement #36: 6 + 9 equals 15.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 37,
+      "course_code": "CSC102",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[CSC102] Sample item #37: What is 13 multiplied by 13?",
+      "option_a": "165",
+      "option_b": "168",
+      "option_c": "169",
+      "option_d": "170",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 38,
+      "course_code": "MTH103",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[MTH103] Sample item #38: What is 21 multiplied by 11?",
+      "option_a": "232",
+      "option_b": "229",
+      "option_c": "227",
+      "option_d": "231",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 39,
+      "course_code": "PHY104",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[PHY104] Sample item #39: What is 11 multiplied by 13?",
+      "option_a": "145",
+      "option_b": "141",
+      "option_c": "143",
+      "option_d": "147",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 40,
+      "course_code": "BIO105",
+      "type": "TRUE_FALSE",
+      "text": "[BIO105] Sample statement #40: 16 + 3 equals 19.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 41,
+      "course_code": "ENG101",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[ENG101] Sample item #41: What is 11 multiplied by 8?",
+      "option_a": "90",
+      "option_b": "92",
+      "option_c": "88",
+      "option_d": "86",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 42,
+      "course_code": "CSC102",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[CSC102] Sample item #42: What is 4 multiplied by 9?",
+      "option_a": "35",
+      "option_b": "30",
+      "option_c": "42",
+      "option_d": "36",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 43,
+      "course_code": "MTH103",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[MTH103] Sample item #43: What is 18 multiplied by 9?",
+      "option_a": "161",
+      "option_b": "162",
+      "option_c": "170",
+      "option_d": "166",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 44,
+      "course_code": "PHY104",
+      "type": "TRUE_FALSE",
+      "text": "[PHY104] Sample statement #44: 15 + 10 equals 25.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "A",
+      "marks": 1
+    },
+    {
+      "id": 45,
+      "course_code": "BIO105",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[BIO105] Sample item #45: What is 19 multiplied by 14?",
+      "option_a": "260",
+      "option_b": "264",
+      "option_c": "272",
+      "option_d": "266",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 46,
+      "course_code": "ENG101",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[ENG101] Sample item #46: What is 17 multiplied by 11?",
+      "option_a": "189",
+      "option_b": "186",
+      "option_c": "193",
+      "option_d": "187",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 47,
+      "course_code": "CSC102",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[CSC102] Sample item #47: What is 14 multiplied by 3?",
+      "option_a": "36",
+      "option_b": "42",
+      "option_c": "41",
+      "option_d": "43",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 48,
+      "course_code": "MTH103",
+      "type": "TRUE_FALSE",
+      "text": "[MTH103] Sample statement #48: 5 + 9 equals 15.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 49,
+      "course_code": "PHY104",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[PHY104] Sample item #49: What is 8 multiplied by 7?",
+      "option_a": "58",
+      "option_b": "55",
+      "option_c": "57",
+      "option_d": "56",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 50,
+      "course_code": "BIO105",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[BIO105] Sample item #50: What is 4 multiplied by 13?",
+      "option_a": "46",
+      "option_b": "52",
+      "option_c": "54",
+      "option_d": "48",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 51,
+      "course_code": "ENG101",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[ENG101] Sample item #51: What is 20 multiplied by 12?",
+      "option_a": "238",
+      "option_b": "236",
+      "option_c": "240",
+      "option_d": "239",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 52,
+      "course_code": "CSC102",
+      "type": "TRUE_FALSE",
+      "text": "[CSC102] Sample statement #52: 5 + 5 equals 14.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 53,
+      "course_code": "MTH103",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[MTH103] Sample item #53: What is 9 multiplied by 10?",
+      "option_a": "91",
+      "option_b": "90",
+      "option_c": "98",
+      "option_d": "94",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 54,
+      "course_code": "PHY104",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[PHY104] Sample item #54: What is 15 multiplied by 2?",
+      "option_a": "29",
+      "option_b": "34",
+      "option_c": "36",
+      "option_d": "30",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 55,
+      "course_code": "BIO105",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[BIO105] Sample item #55: What is 10 multiplied by 3?",
+      "option_a": "34",
+      "option_b": "30",
+      "option_c": "29",
+      "option_d": "31",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 56,
+      "course_code": "ENG101",
+      "type": "TRUE_FALSE",
+      "text": "[ENG101] Sample statement #56: 14 + 8 equals 27.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 57,
+      "course_code": "CSC102",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[CSC102] Sample item #57: What is 11 multiplied by 6?",
+      "option_a": "72",
+      "option_b": "68",
+      "option_c": "60",
+      "option_d": "66",
+      "correct_option": "D",
+      "marks": 1
+    },
+    {
+      "id": 58,
+      "course_code": "MTH103",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[MTH103] Sample item #58: What is 6 multiplied by 11?",
+      "option_a": "65",
+      "option_b": "62",
+      "option_c": "66",
+      "option_d": "68",
+      "correct_option": "C",
+      "marks": 1
+    },
+    {
+      "id": 59,
+      "course_code": "PHY104",
+      "type": "MULTIPLE_CHOICE",
+      "text": "[PHY104] Sample item #59: What is 12 multiplied by 8?",
+      "option_a": "90",
+      "option_b": "96",
+      "option_c": "104",
+      "option_d": "97",
+      "correct_option": "B",
+      "marks": 1
+    },
+    {
+      "id": 60,
+      "course_code": "BIO105",
+      "type": "TRUE_FALSE",
+      "text": "[BIO105] Sample statement #60: 20 + 11 equals 31.",
+      "option_a": "True",
+      "option_b": "False",
+      "option_c": "",
+      "option_d": "",
+      "correct_option": "A",
+      "marks": 1
+    }
+  ]
+}
