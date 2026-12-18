@@ -81,6 +81,26 @@ def run_smoke_check(base_url: str) -> int:
             print(f"FAIL GET /api/admin/audit ({exc})")
             all_passed = False
 
+
+        # 5-7. Phase 2A read-only admin endpoints
+        checks = [
+            ("/api/admin/dashboard", lambda d: isinstance(d.get("tutors"), dict) and "courses" in d),
+            ("/api/admin/sessions", lambda d: isinstance(d.get("items"), list)),
+            ("/api/admin/tutors", lambda d: isinstance(d.get("items"), list) and d.get("total", 0) >= 1),
+        ]
+        for path, is_ok in checks:
+            try:
+                resp = client.get(f"{url}{path}", headers=headers)
+                data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+                if resp.status_code == 200 and is_ok(data):
+                    print(f"PASS GET {path}")
+                else:
+                    print(f"FAIL GET {path} (status={resp.status_code})")
+                    all_passed = False
+            except Exception as exc:
+                print(f"FAIL GET {path} ({exc})")
+                all_passed = False
+
     return 0 if all_passed else 1
 
 

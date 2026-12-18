@@ -81,3 +81,18 @@ Or directly:
 ```bat
 .venv\Scripts\python.exe -m pytest
 ```
+
+## Admin API (Phase 2A)
+
+All routes are under `/api/admin`, need an admin login, and write an audit entry for each change.
+
+| Area | Endpoints |
+|---|---|
+| Dashboard | `GET /dashboard` (optional `session_id`, `semester_id`) |
+| Sessions | `POST /sessions`, `GET /sessions`, `PATCH /sessions/{id}`, `DELETE /sessions/{id}` |
+| Semester tutors | `GET /semesters/{id}/tutors`, `POST /semesters/{id}/tutors`, `DELETE /semesters/{id}/tutors/{tutor_id}` |
+| Tutors | `GET /tutors`, `POST /tutors`, `GET /tutors/{id}`, `PATCH /tutors/{id}`, `POST /tutors/{id}/reset-password`, `POST /tutors/{id}/archive`, `POST /tutors/{id}/restore`, `DELETE /tutors/{id}` |
+| Transfers | `GET /tutors/{id}/transfer-preview?to=`, `POST /tutors/{id}/transfer`, `GET /transfers`, `POST /transfers/{id}/reassign` |
+| Students | `GET /students`, `PATCH /students/{id}`, `DELETE /students/{id}` |
+
+Transfer rules: if the receiving tutor already has content, an Additional Role (mode `ADDITIONAL_ROLE`, active) is created and the content stays in the source account. If the receiving tutor is new and empty, the courses move to that tutor (mode `MOVED`, recorded as ended). In both cases the source account is set to `ARCHIVED` so its login is closed.

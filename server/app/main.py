@@ -13,6 +13,7 @@ from server.app.config import Settings, get_jwt_secret, get_settings
 from server.app.db import create_db_engine, engine as default_engine, init_db
 from server.app.logging_setup import configure_logging
 from server.app.routes_admin import router as admin_router
+from server.app.routes_admin_manage import router as admin_manage_router
 from server.app.routes_auth import LoginRateLimiter, router as auth_router
 from server.app.routes_branding import router as branding_router
 
@@ -79,6 +80,7 @@ def create_app(
     application.include_router(branding_router)
     application.include_router(auth_router)
     application.include_router(admin_router)
+    application.include_router(admin_manage_router)
 
     if cfg.web_dir.exists():
         application.mount(
