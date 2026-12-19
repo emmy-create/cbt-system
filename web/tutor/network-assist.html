@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Network Assist | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body data-portal="tutor">
+  <div id="app-root">
+    <div class="assist-grid">
+      <section class="card card--stripe-blue">
+        <div class="card__body">
+          <h2 class="card__title">Issue One-Time Release Code</h2>
+          <p class="text-muted mb-4">
+            Type the PC name and request code shown on the student's screen. The code works once, for that PC and purpose only, and expires after 5 minutes.
+          </p>
+
+          <div id="assist-error" class="alert alert--danger hidden mb-4" role="alert"></div>
+
+          <form id="assist-form" novalidate>
+            <div class="field">
+              <label class="field__label" for="assist-pc-name">PC Name</label>
+              <input class="input" type="text" id="assist-pc-name" placeholder="e.g. LAB-PC-12" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label class="field__label" for="assist-request-code">Request Code</label>
+              <input class="input" type="text" id="assist-request-code" placeholder="e.g. AB3K9P" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label class="field__label" for="assist-purpose">Purpose</label>
+              <select class="select" id="assist-purpose">
+                <option value="NETWORK">Network Settings (3 minutes)</option>
+                <option value="EXIT">Exit Client App</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn--primary btn--full mt-2" id="assist-submit-btn">
+              Generate Release Code
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <section class="card card--stripe-green hidden" id="issued-result-card">
+        <div class="card__body assist-result">
+          <div class="assist-result__label">One-Time Release Code</div>
+          <div class="assist-result__code" id="issued-code-value">---- ----</div>
+          <div class="assist-result__countdown" id="issued-countdown">Expires in 5:00</div>
+          <div class="assist-result__meta" id="issued-code-meta"></div>
+          <p class="text-muted mt-3" style="font-size:0.84rem;">
+            This code is shown once and is not saved in any log.
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <section class="card mt-6">
+      <div class="card__header">
+        <h2 class="card__title">Recent Issued Records</h2>
+        <button type="button" class="btn btn--outline btn--sm" id="btn-refresh-history">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Purpose</th>
+              <th>PC Name</th>
+              <th>Request Code</th>
+              <th>Issued By</th>
+              <th>Expires At</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody">
+            <tr><td colspan="5" class="text-muted text-center">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/assets/js/network-assist.js"></script>
+</body>
+</html>

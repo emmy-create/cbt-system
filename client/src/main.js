@@ -1,11 +1,13 @@
 "use strict";
 
+const os = require("os");
 const path = require("path");
-const { app, BrowserWindow, ipcMain, Menu, session } = require("electron");
+const { app, BrowserWindow, ipcMain, Menu, session, shell } = require("electron");
 const {
   connectByManualInput,
   discoverServer,
   fetchClientToken,
+  verifyServer,
 } = require("./discovery");
 const {
   createViolationGate,
@@ -13,17 +15,36 @@ const {
   isDevKioskExitShortcut,
   shouldBlockShortcut,
 } = require("./lockdown");
-const { loadSettings, saveSettings } = require("./settings");
+const {
+  NETWORK_SETTINGS_DURATION_MS,
+  createUsedCodeStore,
+  generateRequestCode,
+  matchesExitShortcut,
+  normalizePurpose,
+  verifyReleaseCode,
+} = require("./release-codes");
+const { loadExitShortcut, loadSettings, saveSettings } = require("./settings");
 
 const IS_DEV = process.env.CBT_CLIENT_DEV === "1";
 const CLIENT_TOKEN_HEADER = "X-CBT-Client-Token";
 const EXAM_SESSION_PARTITION = "cbt-exam-session"; // In-memory partition: nothing exam-related persisted to disk.
+const CONNECTION_PROBE_MS = 8000;
+const PC_NAME = String(os.hostname() || "UNKNOWN-PC").trim().toUpperCase();
 const violationGate = createViolationGate();
+const usedReleaseCodes = createUsedCodeStore();
 
 let mainWindow = null;
 let headerHookRegistered = false;
 let activeServerOrigin = null;
 let activeClientToken = null;
+let activeReleaseSecret = ""; // Memory-only: never sent to renderer, disk, or logs.
+let activeExitShortcut = null;
+let currentRequestCodes = { NETWORK: "", EXIT: "" };
+let networkUnlockUntil = 0;
+let networkUnlockTimer = null;
+let connectionProbeTimer = null;
+let isServerConnected = false;
+let allowAppClose = false;
 let currentState = {
   searching: true,
   title: "Looking for the exam server...",
@@ -67,11 +88,62 @@ async function connectToServer(serverInfo) {
   const tokenResult = await fetchClientToken(serverInfo.url);
   activeServerOrigin = new URL(serverInfo.url).origin;
   activeClientToken = tokenResult.token;
+  activeReleaseSecret = tokenResult.releaseSecret || "";
+  setConnectionState(true);
+  startConnectionProbe();
 
   saveSettings(app, serverInfo.serverId, serverInfo.url);
 
   if (mainWindow && !mainWindow.isDestroyed()) {
     await mainWindow.loadURL(`${activeServerOrigin}/auth/login.html`);
+  }
+}
+
+function setConnectionState(connected) {
+  isServerConnected = Boolean(connected);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("cbt:connection-state", {
+      connected: isServerConnected,
+      pcName: PC_NAME,
+    });
+  }
+}
+
+function startConnectionProbe() {
+  if (connectionProbeTimer) return;
+  connectionProbeTimer = setInterval(async () => {
+    if (!activeServerOrigin) {
+      setConnectionState(false);
+      return;
+    }
+    const ok = await verifyServer(activeServerOrigin, 2500);
+    setConnectionState(Boolean(ok));
+  }, CONNECTION_PROBE_MS);
+}
+
+function ensureRequestCode(purpose, { rotate = false } = {}) {
+  const norm = normalizePurpose(purpose);
+  if (rotate || !currentRequestCodes[norm]) {
+    currentRequestCodes[norm] = generateRequestCode();
+  }
+  return currentRequestCodes[norm];
+}
+
+function isNetworkUnlockActive() {
+  return networkUnlockUntil > Date.now();
+}
+
+function endNetworkUnlock() {
+  if (networkUnlockTimer) {
+    clearTimeout(networkUnlockTimer);
+    networkUnlockTimer = null;
+  }
+  networkUnlockUntil = 0;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (!IS_DEV) {
+      applyKioskState(mainWindow, true);
+    }
+    mainWindow.webContents.send("cbt:network-unlock-ended", { locked: true });
   }
 }
 
@@ -135,6 +207,7 @@ function applyKioskState(win, locked) {
 
 function reportWindowViolation(kind) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (isNetworkUnlockActive()) return;
   if (!violationGate.shouldReport()) return;
   mainWindow.webContents.send("cbt:violation", { kind });
 }
@@ -180,6 +253,18 @@ function createWindow() {
       return;
     }
 
+    if (matchesExitShortcut(input, activeExitShortcut)) {
+      event.preventDefault();
+      const requestCode = ensureRequestCode("EXIT", { rotate: true });
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("cbt:open-exit-dialog", {
+          requestCode,
+          pcName: PC_NAME,
+        });
+      }
+      return;
+    }
+
     if (
       shouldBlockShortcut(input, {
         isExamActive: violationGate.isExamActive(),
@@ -197,13 +282,13 @@ function createWindow() {
   });
 
   mainWindow.on("close", (event) => {
-    if (!IS_DEV) {
+    if (!IS_DEV && !allowAppClose) {
       event.preventDefault();
     }
   });
 
   mainWindow.on("minimize", (event) => {
-    if (!IS_DEV) {
+    if (!IS_DEV && !isNetworkUnlockActive()) {
       event.preventDefault();
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.restore();
@@ -249,6 +334,94 @@ function createWindow() {
 
 ipcMain.handle("cbt:get-state", () => currentState);
 
+ipcMain.handle("cbt:get-client-info", () => ({
+  pcName: PC_NAME,
+  connected: isServerConnected,
+  networkUnlockUntil,
+  networkUnlockActive: isNetworkUnlockActive(),
+}));
+
+ipcMain.handle("cbt:new-request-code", (_event, rawPurpose, options = {}) => {
+  const purpose = normalizePurpose(rawPurpose || "NETWORK");
+  const requestCode = ensureRequestCode(purpose, { rotate: Boolean(options && options.rotate) });
+  return {
+    purpose,
+    requestCode,
+    pcName: PC_NAME,
+    connected: isServerConnected,
+  };
+});
+
+ipcMain.handle("cbt:verify-network-code", async (_event, candidateCode) => {
+  const requestCode = ensureRequestCode("NETWORK");
+  const result = verifyReleaseCode({
+    secret: activeReleaseSecret,
+    purpose: "NETWORK",
+    computerName: PC_NAME,
+    requestCode,
+    candidateCode,
+    usedCodes: usedReleaseCodes,
+  });
+  if (!result.valid) {
+    return { ok: false, error: result.reason };
+  }
+
+  usedReleaseCodes.add(result.normalizedCode);
+  const nextRequestCode = ensureRequestCode("NETWORK", { rotate: true });
+  networkUnlockUntil = Date.now() + NETWORK_SETTINGS_DURATION_MS;
+  if (networkUnlockTimer) {
+    clearTimeout(networkUnlockTimer);
+  }
+  networkUnlockTimer = setTimeout(() => endNetworkUnlock(), NETWORK_SETTINGS_DURATION_MS);
+
+  if (mainWindow && !mainWindow.isDestroyed() && !IS_DEV) {
+    applyKioskState(mainWindow, false);
+  }
+
+  try {
+    await shell.openExternal("ms-settings:network");
+  } catch (_err) {
+    // Even if opening settings fails on a non-Windows test PC, the code is consumed.
+  }
+
+  return {
+    ok: true,
+    unlockUntil: networkUnlockUntil,
+    durationSeconds: Math.floor(NETWORK_SETTINGS_DURATION_MS / 1000),
+    nextRequestCode,
+  };
+});
+
+ipcMain.handle("cbt:verify-exit-code", (_event, candidateCode) => {
+  const requestCode = ensureRequestCode("EXIT");
+  const result = verifyReleaseCode({
+    secret: activeReleaseSecret,
+    purpose: "EXIT",
+    computerName: PC_NAME,
+    requestCode,
+    candidateCode,
+    usedCodes: usedReleaseCodes,
+  });
+  if (!result.valid) {
+    return { ok: false, error: result.reason };
+  }
+
+  usedReleaseCodes.add(result.normalizedCode);
+  allowAppClose = true;
+  if (connectionProbeTimer) {
+    clearInterval(connectionProbeTimer);
+    connectionProbeTimer = null;
+  }
+  if (networkUnlockTimer) {
+    clearTimeout(networkUnlockTimer);
+    networkUnlockTimer = null;
+  }
+  setTimeout(() => {
+    app.quit();
+  }, 150);
+  return { ok: true };
+});
+
 ipcMain.handle("cbt:set-exam-active", (_event, active) => {
   const isActive = Boolean(active);
   violationGate.setExamActive(isActive);
@@ -293,6 +466,7 @@ ipcMain.handle("cbt:manual-connect", async (_event, rawInput) => {
 });
 
 app.whenReady().then(async () => {
+  activeExitShortcut = loadExitShortcut(app);
   createWindow();
   await runAutoDiscovery();
 });

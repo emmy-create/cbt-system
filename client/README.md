@@ -1,9 +1,9 @@
-# CBT Electron Client (Phase 6B)
+# CBT Electron Client (Phase 6C)
 
 Windows desktop client for the NEW HORIZONS CBT System.
-In Phase 6B, the client enforces full-screen kiosk lockdown, focus/visibility violation tracking (3-violation auto-submit), copy/paste/cut/right-click/print/shortcut blocking during exams, and a translucent network-loss overlay with timer pause and automatic answer retry on reconnect.
+In Phase 6C, the client adds the bottom-right network button, offline one-time HMAC release codes (`NETWORK` for 3-minute Windows network settings unlock, `EXIT` for hidden instructor exit), and the Network Assist screens in the Tutor and Admin portals.
 
-The network button panel, one-time release codes, hidden instructor exit, tutor Network Assist screen, and silent Windows installer are deferred to Phase 6C.
+The silent Windows installer is deferred to Phase 6D.
 
 ## Requirements
 - Windows 10/11
@@ -75,3 +75,13 @@ Run the server on the LAN, start the Electron client (`npm start`), log in as a 
 - [ ] **Network disconnected**: unplug the Ethernet cable or disable Wi-Fi during an exam and wait for the next heartbeat (or click an answer) — translucent overlay appears with `"Network Disconnected. Check your network."` and the on-screen timer pauses.
 - [ ] **Network reconnected**: plug the network back in — overlay disappears automatically, any unconfirmed answer is resent and saved from memory, and the timer resumes in sync with the server with no lost answers.
 - [ ] **Disk check**: confirm no exam answers or questions are written to disk on the client PC (only `serverId` and `lastAddress` in `settings.json`).
+
+## Manual Test Checklist (Phase 6C)
+- [ ] **Network button**: visible in the bottom-right corner on login, student dashboard, and exam screens; shows live `Connected` / `Disconnected` state.
+- [ ] **Request code & PC name**: opening the network button panel displays the PC name and a 6-character request code.
+- [ ] **Network Assist (Tutor & Admin)**: log in as Tutor or Admin, open **Network Assist**, type the PC name and request code, pick **Network Settings (3 minutes)**, and confirm a one-time release code is shown with a 5-minute countdown.
+- [ ] **Student blocked**: confirm a student cannot access `/api/network-assist/issue`.
+- [ ] **Valid NETWORK code**: enter the code on the student PC — Windows network settings (`ms-settings:network`) opens for 3 minutes, focus loss does **not** count as a violation during that window, and the exam relocks after 3 minutes.
+- [ ] **Rejections**: confirm the same code is rejected on a second try, on another PC, for another request code, for `EXIT`, and after 5 minutes.
+- [ ] **Hidden exit**: press the configured hidden exit shortcut (default `Ctrl+Shift+Alt+X` unless overridden by `exitShortcut` in `settings.json`) — confirm an `EXIT` request code appears, and the client closes **only** with a valid one-time `EXIT` release code issued from Network Assist.
+- [ ] **Audit & logs**: confirm every issued code appears in the Admin Audit Log (`RELEASE_CODE_ISSUED`: who, PC, purpose, request code, time) and the release code value itself never appears in the audit log, history table, or `logs/server.log`.

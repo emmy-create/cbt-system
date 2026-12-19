@@ -19,6 +19,7 @@ const NAV_GROUPS = [
       { key: "sessions", label: "Sessions & Semesters", href: "/admin/sessions.html", icon: ICONS.calendar },
       { key: "matric", label: "Matric Tools", href: "/admin/matric.html", icon: ICONS.idCard },
       { key: "audit", label: "Audit Log", href: "/admin/audit.html", icon: ICONS.clipboard },
+      { key: "network-assist", label: "Network Assist", href: "/admin/network-assist.html", icon: ICONS.shield || ICONS.lock },
     ],
   },
   {

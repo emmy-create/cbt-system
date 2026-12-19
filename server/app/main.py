@@ -28,6 +28,7 @@ from server.app.routes_auth import LoginRateLimiter, router as auth_router
 from server.app.routes_branding import router as branding_router
 from server.app.routes_client import router as client_router
 from server.app.routes_monitor import router as monitor_router
+from server.app.routes_network_assist import router as network_assist_router
 from server.app.routes_student import router as student_router
 from server.app.routes_tutor import router as tutor_router
 
@@ -162,6 +163,7 @@ def create_app(
     application.include_router(admin_manage_router)
     application.include_router(tutor_router)
     application.include_router(monitor_router)
+    application.include_router(network_assist_router)
     application.include_router(student_router)
 
     if cfg.web_dir.exists():
