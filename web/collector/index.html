@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Registration | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card" style="max-width: 500px; width: 100%; border-top: 4px solid var(--accent-blue, var(--primary, #1e40af));">
+    <div class="auth-brand">
+      <div id="collector-logo-slot"></div>
+      <h1 class="auth-title" data-brand-name>CBT System</h1>
+      <p class="auth-subtitle">Student Course Registration</p>
+    </div>
+
+    <div id="collector-alert" class="alert hidden" role="alert"></div>
+
+    <!-- Step 1: Course & Matric check -->
+    <form id="form-check" novalidate>
+      <div class="field">
+        <label class="field__label" for="collector-course">Course</label>
+        <select class="input" id="collector-course" name="course_id" required>
+          <option value="">Loading open courses...</option>
+        </select>
+        <span class="field__hint" id="course-hint">Only courses with Registration open are listed.</span>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="collector-matric">Matric Number</label>
+        <input
+          class="input"
+          type="text"
+          id="collector-matric"
+          name="matric_number"
+          placeholder="00/ABC00/000"
+          autocomplete="off"
+          spellcheck="false"
+          required
+        >
+        <span class="field__hint">Spaces are trimmed and letters are converted to upper-case automatically.</span>
+      </div>
+
+      <button type="submit" class="btn btn--navy btn--full mt-4" id="btn-check-matric">
+        Continue
+      </button>
+    </form>
+
+    <!-- Step 2: Student details -->
+    <form id="form-details" class="hidden" novalidate>
+      <div class="card mb-4" style="padding: 12px 14px; border-left: 4px solid var(--accent-blue, var(--primary, #1e40af));">
+        <div style="font-size: 0.85rem; color: var(--text-muted, #64748b);">Registering for</div>
+        <div id="summary-course" style="font-weight: 600;"></div>
+        <div style="margin-top: 4px; font-size: 0.9rem;">
+          Matric Number: <strong id="summary-matric"></strong>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="collector-surname">Surname</label>
+        <input
+          class="input"
+          type="text"
+          id="collector-surname"
+          name="surname"
+          placeholder="e.g. Surname"
+          autocomplete="off"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="collector-other-names">Other Names</label>
+        <input
+          class="input"
+          type="text"
+          id="collector-other-names"
+          name="other_names"
+          placeholder="e.g. Other Names"
+          autocomplete="off"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="collector-department">Department</label>
+        <input
+          class="input"
+          type="text"
+          id="collector-department"
+          name="department"
+          placeholder="e.g. Computer Science"
+          autocomplete="off"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="collector-level">Level</label>
+        <select class="input" id="collector-level" name="level" required>
+          <option value="">Select level</option>
+          <option value="100">100</option>
+          <option value="200">200</option>
+          <option value="300">300</option>
+          <option value="400">400</option>
+          <option value="500">500</option>
+        </select>
+      </div>
+
+      <p class="field__hint mb-4">
+        Please check your details carefully. Students cannot edit after submitting; only the admin can correct a matric number.
+      </p>
+
+      <div style="display: flex; gap: 10px;">
+        <button type="button" class="btn btn--outline-primary" id="btn-back" style="flex: 0 0 auto;">
+          Back
+        </button>
+        <button type="submit" class="btn btn--success" id="btn-submit-registration" style="flex: 1;">
+          Submit
+        </button>
+      </div>
+    </form>
+
+    <!-- Step 3: Success state -->
+    <div id="collector-success" class="hidden" style="text-align: center;">
+      <div class="alert alert--success" role="status" style="text-align: left;">
+        <strong>Registration successful!</strong>
+        <div id="success-message" style="margin-top: 6px;"></div>
+      </div>
+
+      <div class="card mt-4" style="text-align: left; padding: 14px 16px; border-left: 4px solid var(--accent-green, #16a34a);">
+        <div><strong>Course:</strong> <span id="success-course"></span></div>
+        <div style="margin-top: 4px;"><strong>Matric Number:</strong> <span id="success-matric"></span></div>
+        <div style="margin-top: 4px;"><strong>Full Name:</strong> <span id="success-name"></span></div>
+        <div style="margin-top: 4px;"><strong>Department:</strong> <span id="success-dept"></span></div>
+        <div style="margin-top: 4px;"><strong>Level:</strong> <span id="success-level"></span></div>
+      </div>
+
+      <button type="button" class="btn btn--navy btn--full mt-4" id="btn-register-another">
+        Register for Another Course
+      </button>
+    </div>
+
+    <div style="text-align: center; margin-top: 16px;">
+      <a href="/auth/login.html?tab=student" class="field__hint" style="text-decoration: underline;">
+        Back to Login
+      </a>
+    </div>
+
+    <p class="auth-footer" data-brand-year>CBT System © 2026</p>
+  </main>
+
+  <div id="network-button-slot" class="network-button-slot"></div>
+
+  <script type="module" src="/assets/js/collector.js"></script>
+  <script type="module" src="/assets/js/network-widget.js"></script>
+</body>
+</html>

@@ -27,6 +27,11 @@ from server.app.routes_admin_manage import router as admin_manage_router
 from server.app.routes_auth import LoginRateLimiter, router as auth_router
 from server.app.routes_branding import router as branding_router
 from server.app.routes_client import router as client_router
+from server.app.routes_collector import (
+    COLLECTOR_RATE_LIMIT_MAX,
+    COLLECTOR_RATE_LIMIT_WINDOW_SECONDS,
+    router as collector_router,
+)
 from server.app.routes_monitor import router as monitor_router
 from server.app.routes_network_assist import router as network_assist_router
 from server.app.routes_student import router as student_router
@@ -123,6 +128,10 @@ def create_app(
     application.state.student_fail_rate_limiter = LoginRateLimiter(
         max_attempts=10, window_seconds=60
     )
+    application.state.collector_rate_limiter = LoginRateLimiter(
+        max_attempts=COLLECTOR_RATE_LIMIT_MAX,
+        window_seconds=COLLECTOR_RATE_LIMIT_WINDOW_SECONDS,
+    )
     application.state.exam_manager = manager
 
     @application.exception_handler(Exception)
@@ -164,6 +173,7 @@ def create_app(
     application.include_router(tutor_router)
     application.include_router(monitor_router)
     application.include_router(network_assist_router)
+    application.include_router(collector_router)
     application.include_router(student_router)
 
     if cfg.web_dir.exists():
