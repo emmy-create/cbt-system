@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matric Tools | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="matric-alert" class="alert hidden" role="alert"></div>
+
+    <section class="panel">
+      <div class="panel__header">
+        <h2 class="panel__title">
+          Student Matric Records
+          <span class="panel__count" id="students-count">(0)</span>
+        </h2>
+        <div class="panel__actions">
+          <button type="button" class="btn btn--outline btn--sm" id="btn-refresh-students">Refresh</button>
+        </div>
+      </div>
+
+      <div class="panel__toolbar">
+        <label class="sr-only" for="student-search">Search students by matric or name</label>
+        <input
+          type="text"
+          id="student-search"
+          class="input input--plain input--search"
+          placeholder="Search matric (00/ABC00/000) or name..."
+          autocomplete="off"
+        >
+        <span class="field__hint">Editing a matric number updates it across all enrolled courses and exam records.</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Matric Number</th>
+              <th>Surname</th>
+              <th>Other Names</th>
+              <th>Department</th>
+              <th>Level</th>
+              <th>Courses</th>
+              <th>Attempts</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="students-body">
+            <tr><td colspan="9" class="empty-state">Loading students...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel__footer" id="students-pagination"></div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/admin-matric.js"></script>
+</body>
+</html>

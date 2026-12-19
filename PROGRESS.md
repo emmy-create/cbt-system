@@ -1,5 +1,5 @@
 # PROGRESS
-## Current phase: 2A - Admin API (done; ready for Phase 2B - Admin web pages)
+## Current phase: 2B - Admin web pages (done; ready for Phase 3 - Tutor portal)
 ## Done
 - Checked Python 3.12 and Git installation
 - Initialized Git repository (`main`) and created `phase-0-setup` branch
@@ -13,10 +13,12 @@
 - Phase 1A: Created SQLAlchemy models (`server/app/models.py`), updated `server/app/db.py` (WAL, `foreign_keys=ON`, 10s `busy_timeout`, `synchronous=NORMAL`, `schema_version`, `init_db()`, `get_db()`), added Argon2 password helpers (`server/app/security.py`), added dev-only seed CLI (`server/app/seed.py`), added `tests/test_database.py`, updated `README.md`, and verified all 12 `pytest` tests pass
 - Phase 1B: Added strict `CBT_DEV=1` guard on dev mode and seeding, added `PyJWT` (`requirements.txt`), regex email validation and 8-hour JWT helpers (`server/app/security.py`, `server/app/config.py` with `CBT_JWT_SECRET` / `data/jwt.secret`), rotating file logging to `logs/server.log` (`server/app/logging_setup.py`), audit helper (`server/app/audit.py`), role guards (`server/app/deps.py`), branding & setup wizard routes (`server/app/routes_branding.py`), staff auth with IP rate limit, 6-failure lockout and optional password prompt (`server/app/routes_auth.py`), admin unlock & filtered/paged audit routes (`server/app/routes_admin.py`), updated `server/app/seed.py` default `NEW HORIZONS` branding with `setup_complete=True`, added `tests/test_phase1b.py` and `tools/smoke_check.py`, updated `README.md`, and verified all 20 `pytest` tests pass
 - Phase 2A: Added the admin API in `server/app/routes_admin_manage.py` (dashboard counts, sessions with First and Second semesters, tutor assignment, tutor create/edit/rename/suspend/reset-password/archive/restore/delete, transfers with ADDITIONAL_ROLE and MOVED modes plus re-assign, student matric correction and delete), `tests/test_phase2a.py` (17 tests), smoke check extended, README endpoint list; all 37 `pytest` tests pass
+- Phase 2B: Added plain HTML/CSS/ES-module web UI with all colours tokenized in `web/assets/css/theme.css` (`web/assets/css/app.css`, shared modules `api.js`, `auth.js`, `branding.js`, `ui.js`, `shell.js`), Login (`/auth/login.html`), Setup Wizard (`/auth/setup.html`), and Admin pages (`/admin/dashboard.html`, `/admin/sessions.html` with expandable First/Second semesters and Assign Tutor, `/admin/tutors.html` with full actions and transfer-preview/transfer-first delete, `/admin/matric.html`, `/admin/audit.html`, `/admin/backups.html`, `/admin/settings.html`). Added `tests/test_phase2b.py` (4 tests); all 41 `pytest` tests pass.
 ## Next (in order)
-- Phase 2B: Admin web pages (login, dashboard, sessions, tutors, matric tools, settings) using the sanitised Admin screenshots
+- Phase 3: Tutor portal (session/semester selectors, courses, exams, questions, students, results export, Additional Role boxes)
 ## Known problems
-- None
+- `server/app/security.py` (`validate_email()`) still enforces `name@domain.tld` format; `server/app/seed.py` seeds `DEV_ADMIN_EMAIL = "admin@example.test"` (left unchanged pending explicit owner approval).
+- Student login, local backups, and cloud backup link endpoints are not yet implemented (Phases 4, 8, and 9).
 ## How to run and test
 - Initialise DB: `.venv\Scripts\python.exe -m server.app.db`
 - Seed DB (dev mode): `$env:CBT_DEV="1"; .\.venv\Scripts\python.exe -m server.app.seed` (add `--reset` to wipe and reload)

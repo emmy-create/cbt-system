@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <div class="auth-brand">
+      <div id="auth-logo-slot"></div>
+      <h1 class="auth-title" data-brand-name>CBT System</h1>
+      <p class="auth-subtitle">Computer Based Testing</p>
+    </div>
+
+    <div class="tab-switch" role="tablist" aria-label="Login type">
+      <button type="button" class="tab-switch__btn" id="tab-student" role="tab" aria-selected="false">
+        Student
+      </button>
+      <button type="button" class="tab-switch__btn is-active" id="tab-staff" role="tab" aria-selected="true">
+        Staff (Tutor / Admin)
+      </button>
+    </div>
+
+    <div id="login-alert" class="alert hidden" role="alert"></div>
+
+    <form id="form-student" class="hidden" novalidate>
+      <div class="field">
+        <label class="field__label" for="student-matric">Matric Number</label>
+        <input
+          class="input"
+          type="text"
+          id="student-matric"
+          name="matric_number"
+          placeholder="00/ABC00/000"
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <span class="field__hint">Spaces are trimmed and letters are converted to upper-case automatically.</span>
+      </div>
+      <button type="submit" class="btn btn--navy btn--full mt-4" id="btn-student-login">
+        Login as Student
+      </button>
+    </form>
+
+    <form id="form-staff" novalidate>
+      <div class="field">
+        <label class="field__label" for="staff-email">Email Address</label>
+        <input
+          class="input"
+          type="text"
+          id="staff-email"
+          name="email"
+          placeholder="example@nh.com"
+          autocomplete="username"
+          spellcheck="false"
+        >
+      </div>
+      <div class="field">
+        <label class="field__label" for="staff-password">Password</label>
+        <input
+          class="input"
+          type="password"
+          id="staff-password"
+          name="password"
+          placeholder="Enter password"
+          autocomplete="current-password"
+        >
+      </div>
+      <button type="submit" class="btn btn--navy btn--full mt-4" id="btn-staff-login">
+        Login
+      </button>
+    </form>
+
+    <p class="auth-footer" data-brand-year>CBT System © 2026</p>
+  </main>
+
+  <script type="module" src="/assets/js/login.js"></script>
+</body>
+</html>

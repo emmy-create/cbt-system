@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tutors | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="tutors-alert" class="alert hidden" role="alert"></div>
+
+    <section class="panel">
+      <div class="panel__header">
+        <h2 class="panel__title">
+          Tutor Accounts
+          <span class="panel__count" id="tutors-count">(0)</span>
+        </h2>
+        <div class="panel__actions">
+          <button type="button" class="btn btn--outline btn--sm" id="btn-refresh-tutors">Refresh</button>
+          <a href="/admin/sessions.html" class="btn btn--soft btn--sm" id="btn-open-sessions">Sessions/Semesters</a>
+          <button type="button" class="btn btn--primary btn--sm" id="btn-new-tutor">+ New Tutor</button>
+        </div>
+      </div>
+
+      <div class="panel__toolbar">
+        <label class="sr-only" for="tutor-search">Search tutors</label>
+        <input
+          type="text"
+          id="tutor-search"
+          class="input input--plain input--search"
+          placeholder="Search name, email, department..."
+          autocomplete="off"
+        >
+        <label class="sr-only" for="tutor-status-filter">Filter by status</label>
+        <select id="tutor-status-filter" class="select select--plain select--compact">
+          <option value="">All Status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="SUSPENDED">Suspended</option>
+          <option value="ARCHIVED">Archived</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Full Name</th>
+              <th>Email</th>
+              <th>Department</th>
+              <th>Phone</th>
+              <th>Status</th>
+              <th>Joined</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tutors-body">
+            <tr><td colspan="8" class="empty-state">Loading tutor accounts...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel__footer" id="tutors-pagination"></div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/admin-tutors.js"></script>
+</body>
+</html>

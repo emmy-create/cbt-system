@@ -1,0 +1,133 @@
+// Login page controller: branding, setup redirect, Student & Staff tabs.
+
+import { apiRequest, setToken } from "./api.js";
+import { getStoredUser, setStoredUser } from "./auth.js";
+import { brandLogoUrl, getLogoInitials, loadBranding } from "./branding.js";
+import { escapeHtml, setAlert } from "./ui.js";
+
+const tabStudent = document.getElementById("tab-student");
+const tabStaff = document.getElementById("tab-staff");
+const formStudent = document.getElementById("form-student");
+const formStaff = document.getElementById("form-staff");
+const alertEl = document.getElementById("login-alert");
+const logoSlot = document.getElementById("auth-logo-slot");
+
+function renderLogo(branding) {
+  const src = brandLogoUrl(branding);
+  if (src) {
+    logoSlot.innerHTML = `<img class="auth-logo" src="${escapeHtml(src)}" alt="${escapeHtml(branding.institution_name)} logo">`;
+  } else {
+    logoSlot.innerHTML = `<div class="auth-logo-fallback">${escapeHtml(getLogoInitials(branding.institution_name))}</div>`;
+  }
+}
+
+function selectTab(mode) {
+  setAlert(alertEl, "");
+  const isStudent = mode === "student";
+  tabStudent.classList.toggle("is-active", isStudent);
+  tabStaff.classList.toggle("is-active", !isStudent);
+  tabStudent.setAttribute("aria-selected", String(isStudent));
+  tabStaff.setAttribute("aria-selected", String(!isStudent));
+  formStudent.classList.toggle("hidden", !isStudent);
+  formStaff.classList.toggle("hidden", isStudent);
+  if (isStudent) {
+    document.getElementById("student-matric").focus();
+  } else {
+    document.getElementById("staff-email").focus();
+  }
+}
+
+tabStudent.addEventListener("click", () => selectTab("student"));
+tabStaff.addEventListener("click", () => selectTab("staff"));
+
+formStudent.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const input = document.getElementById("student-matric");
+  const normalized = input.value.trim().toUpperCase();
+  input.value = normalized;
+  if (!normalized) {
+    setAlert(alertEl, "Please enter your Matric Number.", "error");
+    return;
+  }
+  setAlert(
+    alertEl,
+    `Matric number recorded as "${normalized}". Student exam login is not available on this server yet (coming in Phase 4).`,
+    "info"
+  );
+});
+
+formStaff.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  setAlert(alertEl, "");
+  const email = document.getElementById("staff-email").value.trim();
+  const password = document.getElementById("staff-password").value;
+  const submitBtn = document.getElementById("btn-staff-login");
+
+  if (!email || !password) {
+    setAlert(alertEl, "Please enter both your login email and password.", "error");
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Signing in...";
+  try {
+    const result = await apiRequest("/api/auth/staff-login", {
+      method: "POST",
+      body: { email, password },
+      auth: false,
+      redirectOn401: false,
+    });
+    setToken(result.access_token);
+    setStoredUser({
+      role: result.role,
+      full_name: result.full_name,
+      email: result.email,
+      password_prompt_pending: result.password_prompt_pending,
+    });
+    if (result.role === "ADMIN") {
+      window.location.href = "/admin/dashboard.html";
+      return;
+    }
+    setAlert(
+      alertEl,
+      "Signed in as Tutor. The Tutor portal pages are coming in Phase 3.",
+      "info"
+    );
+  } catch (err) {
+    setAlert(alertEl, err.message, "error");
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Login";
+  }
+});
+
+async function init() {
+  const branding = await loadBranding();
+  document.title = `Login | ${branding.institution_name} CBT`;
+  renderLogo(branding);
+
+  try {
+    const setup = await apiRequest("/api/setup/status", { auth: false, redirectOn401: false });
+    if (setup && setup.setup_complete === false) {
+      window.location.href = "/auth/setup.html";
+      return;
+    }
+  } catch (_err) {
+    // Allow login page to stay visible if status check fails.
+  }
+
+  const existing = getStoredUser();
+  if (existing && existing.role === "ADMIN" && localStorage.getItem("cbt_access_token")) {
+    try {
+      const me = await apiRequest("/api/auth/me", { redirectOn401: false });
+      if (me && me.role === "ADMIN") {
+        window.location.href = "/admin/dashboard.html";
+      }
+    } catch (_err) {
+      setToken("");
+      setStoredUser(null);
+    }
+  }
+}
+
+init();
