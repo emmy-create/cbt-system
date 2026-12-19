@@ -1,0 +1,14 @@
+{
+  "name": "cbt-client",
+  "version": "0.1.0",
+  "description": "Electron client shell for the NEW HORIZONS CBT System (Phase 6A).",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:dev": "node -e \"process.env.CBT_CLIENT_DEV='1'; require('child_process').spawn(require('electron'), ['.'], {stdio:'inherit', env:process.env})\""
+  },
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}

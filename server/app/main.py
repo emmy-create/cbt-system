@@ -11,14 +11,22 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import sessionmaker
 import uvicorn
 
-from server.app.config import Settings, get_jwt_secret, get_settings
+from server.app.config import (
+    Settings,
+    derive_server_code,
+    get_jwt_secret,
+    get_or_create_server_id,
+    get_settings,
+)
 from server.app.db import create_db_engine, engine as default_engine, init_db
+from server.app.discovery import DiscoveryBroadcaster
 from server.app.exam_engine import ExamSessionManager
 from server.app.logging_setup import configure_logging
 from server.app.routes_admin import router as admin_router
 from server.app.routes_admin_manage import router as admin_manage_router
 from server.app.routes_auth import LoginRateLimiter, router as auth_router
 from server.app.routes_branding import router as branding_router
+from server.app.routes_client import router as client_router
 from server.app.routes_monitor import router as monitor_router
 from server.app.routes_student import router as student_router
 from server.app.routes_tutor import router as tutor_router
@@ -42,12 +50,27 @@ def create_app(
         bind=db_engine, autoflush=False, autocommit=False, future=True
     )
     jwt_secret = get_jwt_secret(cfg)
+    server_id = get_or_create_server_id(cfg)
+    server_code = derive_server_code(server_id)
+    broadcaster = (
+        DiscoveryBroadcaster(
+            server_id=server_id,
+            server_code=server_code,
+            http_port=cfg.port,
+            broadcast_port=cfg.discovery_port,
+            mdns_name=cfg.mdns_name,
+        )
+        if cfg.discovery_enabled
+        else None
+    )
 
     manager = exam_manager or ExamSessionManager()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         stop_event = asyncio.Event()
+        if broadcaster is not None:
+            broadcaster.start()
 
         async def _heartbeat_flush_loop() -> None:
             interval = max(1.0, float(manager.flush_interval))
@@ -64,6 +87,8 @@ def create_app(
         try:
             yield
         finally:
+            if broadcaster is not None:
+                broadcaster.stop()
             stop_event.set()
             flush_task.cancel()
             try:
@@ -90,6 +115,9 @@ def create_app(
     application.state.db_engine = db_engine
     application.state.session_factory = session_factory
     application.state.jwt_secret = jwt_secret
+    application.state.server_id = server_id
+    application.state.server_code = server_code
+    application.state.discovery_broadcaster = broadcaster
     application.state.login_rate_limiter = rate_limiter or LoginRateLimiter()
     application.state.student_fail_rate_limiter = LoginRateLimiter(
         max_attempts=10, window_seconds=60
@@ -128,6 +156,7 @@ def create_app(
         return {"status": "ok", "app": "cbt", "version": "0.0.1"}
 
     application.include_router(branding_router)
+    application.include_router(client_router)
     application.include_router(auth_router)
     application.include_router(admin_router)
     application.include_router(admin_manage_router)

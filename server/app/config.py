@@ -1,13 +1,18 @@
 """Application configuration loaded from environment variables."""
 
 from dataclasses import dataclass
+import hashlib
 import os
 from pathlib import Path
 import secrets
+import uuid
 
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 JWT_EXPIRE_HOURS = 8
+DEFAULT_DISCOVERY_PORT = 45454
+DEFAULT_MDNS_NAME = "cbt-server.local"
+CLIENT_TOKEN_EXPIRE_HOURS = 24
 
 
 def _parse_dev_flag(value: str | None) -> bool:
@@ -37,14 +42,45 @@ class Settings:
     database_url: str
     jwt_secret: str | None = None
     jwt_expire_hours: int = JWT_EXPIRE_HOURS
+    discovery_enabled: bool = False
+    discovery_port: int = DEFAULT_DISCOVERY_PORT
+    mdns_name: str = DEFAULT_MDNS_NAME
 
     @property
     def jwt_secret_path(self) -> Path:
         return self.data_dir / "jwt.secret"
 
     @property
+    def server_id_path(self) -> Path:
+        return self.data_dir / "server_id.txt"
+
+    @property
     def branding_dir(self) -> Path:
         return self.data_dir / "branding"
+
+
+def get_or_create_server_id(settings: Settings) -> str:
+    """Return a persistent unique server ID from env or data/server_id.txt."""
+    env_id = os.getenv("CBT_SERVER_ID", "").strip()
+    if env_id:
+        return env_id
+
+    id_path = settings.server_id_path
+    id_path.parent.mkdir(parents=True, exist_ok=True)
+    if id_path.exists():
+        stored = id_path.read_text(encoding="utf-8").strip()
+        if stored:
+            return stored
+
+    generated = uuid.uuid4().hex
+    id_path.write_text(generated, encoding="utf-8")
+    return generated
+
+
+def derive_server_code(server_id: str) -> str:
+    """Derive a short human-friendly 6-character server code from the server ID."""
+    digest = hashlib.sha256(server_id.encode("utf-8")).hexdigest().upper()
+    return digest[:6]
 
 
 def get_jwt_secret(settings: Settings) -> str:
@@ -80,6 +116,9 @@ def get_settings() -> Settings:
     dev = _parse_dev_flag(os.getenv("CBT_DEV"))
     database_url = os.getenv("CBT_DATABASE_URL") or os.getenv("DATABASE_URL") or default_db_url
     jwt_secret = os.getenv("CBT_JWT_SECRET", "").strip() or None
+    discovery_disabled = os.getenv("CBT_DISABLE_DISCOVERY", "").strip() == "1"
+    discovery_port = _parse_int(os.getenv("CBT_DISCOVERY_PORT"), DEFAULT_DISCOVERY_PORT)
+    mdns_name = os.getenv("CBT_MDNS_NAME", DEFAULT_MDNS_NAME).strip() or DEFAULT_MDNS_NAME
 
     return Settings(
         host=host,
@@ -91,4 +130,7 @@ def get_settings() -> Settings:
         web_dir=web_dir,
         database_url=database_url,
         jwt_secret=jwt_secret,
+        discovery_enabled=not discovery_disabled,
+        discovery_port=discovery_port,
+        mdns_name=mdns_name,
     )

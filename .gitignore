@@ -10,6 +10,8 @@ logs/
 .env
 dist/
 build/
+client/out/
+client/release/
 *.pem
 private_key*
 .pytest_cache/
