@@ -11,7 +11,7 @@ from jwt import InvalidTokenError
 from sqlalchemy.orm import Session
 
 from server.app.config import Settings
-from server.app.models import User
+from server.app.models import Student, User
 from server.app.security import decode_access_token
 
 
@@ -64,6 +64,11 @@ def get_current_user(
 
     try:
         payload = decode_access_token(credentials.credentials, request.app.state.jwt_secret)
+        if payload.get("role") not in STAFF_ROLES:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication required.",
+            )
         user_id = int(payload["sub"])
     except (InvalidTokenError, KeyError, TypeError, ValueError):
         raise HTTPException(
@@ -108,3 +113,53 @@ def require_tutor(current_user: User = Depends(get_current_user)) -> User:
             detail="Tutor access required.",
         )
     return current_user
+
+
+def get_current_student_ctx(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    db: Session = Depends(get_db),
+) -> tuple[Student, str]:
+    """Decode Bearer JWT and return (Student, sid) for an active student session."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+        )
+
+    try:
+        payload = decode_access_token(credentials.credentials, request.app.state.jwt_secret)
+        if payload.get("role") != "STUDENT":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Student authentication required.",
+            )
+        student_id = int(payload["sub"])
+        sid = str(payload["sid"])
+    except (InvalidTokenError, KeyError, TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token.",
+        )
+
+    manager = request.app.state.exam_manager
+    if not manager.is_session_valid(student_id, sid):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired or opened on another computer.",
+        )
+
+    student = db.get(Student, student_id)
+    if student is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+        )
+    return student, sid
+
+
+def require_student(
+    ctx: tuple[Student, str] = Depends(get_current_student_ctx),
+) -> tuple[Student, str]:
+    """Allow only authenticated students with a live session."""
+    return ctx

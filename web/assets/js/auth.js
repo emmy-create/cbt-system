@@ -69,6 +69,26 @@ export async function requireTutor() {
   }
 }
 
+export function requireStudent() {
+  const user = getStoredUser();
+  if (!getToken() || !user || user.role !== "STUDENT") {
+    clearSession();
+    window.location.href = "/auth/login.html";
+    return null;
+  }
+  return user;
+}
+
+export async function studentLogout() {
+  try {
+    await apiRequest("/api/student/logout", { method: "POST", redirectOn401: false });
+  } catch (_err) {
+    // Still clear local session even if server is unreachable.
+  }
+  clearSession();
+  window.location.href = "/auth/login.html";
+}
+
 export async function logoutWithConfirm() {
   const confirmed = await confirmDialog({
     title: "Log out?",
