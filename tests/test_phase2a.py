@@ -238,7 +238,7 @@ def test_dashboard_on_seeded_fake_data(tmp_path, monkeypatch) -> None:
     app = create_app(cfg)
     seed_database(settings=cfg, target_engine=app.state.db_engine)
     with TestClient(app) as client:
-        token = _login(client, "admin@example.test", "ChangeMe-Dev-123").json()["access_token"]
+        token = _login(client, "admin@cbt.com", "ChangeMe-Dev-123").json()["access_token"]
         data = client.get("/api/admin/dashboard", headers=_headers(token)).json()
     assert data["tutors"]["total"] == 8
     assert data["courses"] == 5
