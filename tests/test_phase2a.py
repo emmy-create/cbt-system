@@ -238,13 +238,13 @@ def test_dashboard_on_seeded_fake_data(tmp_path, monkeypatch) -> None:
     app = create_app(cfg)
     seed_database(settings=cfg, target_engine=app.state.db_engine)
     with TestClient(app) as client:
-        token = _login(client, "admin@cbt.com", "ChangeMe-Dev-123").json()["access_token"]
+        token = _login(client, "admin@cbt.com", "123456789").json()["access_token"]
         data = client.get("/api/admin/dashboard", headers=_headers(token)).json()
-    assert data["tutors"]["total"] == 8
-    assert data["courses"] == 5
-    assert data["students_enrolled"] == 200
-    assert data["exams"]["total"] == 5
-    assert data["students_took_exam"] == 0 and data["students_not_taken"] == 200
+    assert data["tutors"]["total"] == 9
+    assert data["courses"] == 6
+    assert data["students_enrolled"] == 202
+    assert data["exams"]["total"] == 6
+    assert data["students_took_exam"] == 0 and data["students_not_taken"] == 202
 
 
 # ---------------------------------------------------------------------------

@@ -31,6 +31,12 @@ from server.app.security import (
 from server.app.seed import (
     DEV_ADMIN_EMAIL,
     DEV_ADMIN_PASSWORD,
+    DEV_STUDENT_MATRIC_PRIMARY,
+    DEV_STUDENT_MATRIC_SECONDARY,
+    DEV_TEST_COURSE_CODE,
+    DEV_TUTOR_EMAIL,
+    DEV_TUTOR_NAME,
+    DEV_TUTOR_PASSWORD,
     SeedError,
     main as seed_main,
     seed_database,
@@ -265,24 +271,55 @@ def test_seed_requires_dev_mode_creates_counts_and_refuses_rerun(tmp_path: Path,
     try:
         summary = seed_database(settings=dev_cfg, target_engine=dev_eng)
         assert summary.admins == 1
-        assert summary.tutors == 8
+        assert summary.tutors == 9
         assert summary.sessions == 1
         assert summary.semesters == 2
-        assert summary.tutor_semesters == 16
-        assert summary.courses == 5
-        assert summary.students == 200
-        assert summary.enrollments == 200
-        assert summary.exams == 5
-        assert summary.questions == 60
+        assert summary.tutor_semesters == 18
+        assert summary.courses == 6
+        assert summary.students == 202
+        assert summary.enrollments == 207
+        assert summary.exams == 6
+        assert summary.questions == 65
 
         with Session(dev_eng) as session:
             admin = session.scalar(select(User).where(User.email == DEV_ADMIN_EMAIL))
             assert admin is not None
             assert admin.role == "ADMIN"
+            assert verify_password("123456789", admin.password_hash) is True
             assert verify_password(DEV_ADMIN_PASSWORD, admin.password_hash) is True
-            assert session.scalar(select(func.count()).select_from(User)) == 9
-            assert session.scalar(select(func.count()).select_from(Student)) == 200
-            assert session.scalar(select(func.count()).select_from(Question)) == 60
+
+            tutor = session.scalar(select(User).where(User.email == DEV_TUTOR_EMAIL))
+            assert tutor is not None
+            assert tutor.role == "TUTOR"
+            assert tutor.full_name == DEV_TUTOR_NAME
+            assert verify_password("123456789", tutor.password_hash) is True
+            assert verify_password(DEV_TUTOR_PASSWORD, tutor.password_hash) is True
+
+            dev_course = session.scalar(select(Course).where(Course.code == DEV_TEST_COURSE_CODE))
+            assert dev_course is not None
+            assert dev_course.tutor_id == tutor.id
+            dev_exam = session.scalar(select(Exam).where(Exam.course_id == dev_course.id))
+            assert dev_exam is not None
+            assert dev_exam.status == "ACTIVE"
+            dev_q_count = session.scalar(
+                select(func.count()).select_from(Question).where(Question.exam_id == dev_exam.id)
+            )
+            assert dev_q_count == 5
+
+            enrolled_matrics = set(
+                session.scalars(
+                    select(Student.matric_number)
+                    .join(Enrollment, Enrollment.student_id == Student.id)
+                    .where(Enrollment.course_id == dev_course.id)
+                ).all()
+            )
+            assert DEV_STUDENT_MATRIC_PRIMARY in enrolled_matrics
+            assert DEV_STUDENT_MATRIC_SECONDARY in enrolled_matrics
+            assert len(enrolled_matrics) == 7
+
+            assert session.scalar(select(func.count()).select_from(User)) == 10
+            assert session.scalar(select(func.count()).select_from(Student)) == 202
+            assert session.scalar(select(func.count()).select_from(Question)) == 65
 
         with pytest.raises(SeedError, match="--reset"):
             seed_database(settings=dev_cfg, target_engine=dev_eng)
@@ -291,8 +328,11 @@ def test_seed_requires_dev_mode_creates_counts_and_refuses_rerun(tmp_path: Path,
         assert reset_summary == summary
 
         with Session(dev_eng) as session:
-            assert session.scalar(select(func.count()).select_from(User)) == 9
-            assert session.scalar(select(func.count()).select_from(Question)) == 60
+            assert session.scalar(select(func.count()).select_from(User)) == 10
+            assert session.scalar(select(func.count()).select_from(Question)) == 65
+            assert session.scalar(select(User).where(User.email == DEV_TUTOR_EMAIL)) is not None
+            assert session.scalar(select(Student).where(Student.matric_number == DEV_STUDENT_MATRIC_PRIMARY)) is not None
+            assert session.scalar(select(Student).where(Student.matric_number == DEV_STUDENT_MATRIC_SECONDARY)) is not None
     finally:
         dev_eng.dispose()
 

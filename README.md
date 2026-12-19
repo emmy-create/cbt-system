@@ -39,6 +39,17 @@ $env:CBT_DEV="1"
 .\.venv\Scripts\python.exe -m server.app.seed --reset
 ```
 
+### Default dev-only logins (created only when `CBT_DEV=1`)
+
+| Role | Login | Password | Notes |
+|---|---|---|---|
+| Admin | `admin@cbt.com` | `123456789` | Setup wizard is marked complete in dev mode |
+| Tutor | `tutor@cbt.com` | `123456789` | Full name `Test Tutor`; assigned to `2025/2026` (First & Second semesters), owns course `TST101` with an ACTIVE exam (5 questions) and 7 enrolled students |
+| Student | `25/ENG08/001` | *(matric only)* | Enrolled in `TST101` with the ACTIVE exam |
+| Student | `00/ABC00/002` | *(matric only)* | Second test student enrolled in `TST101` |
+
+These fixed logins exist **only** in `server/app/seed.py` (which refuses to run unless `CBT_DEV=1`) and are never created in production, the installers, or the setup wizard.
+
 ## Run the server
 
 ```bat

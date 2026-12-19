@@ -14,7 +14,7 @@ import httpx
 
 
 ADMIN_EMAIL = "admin@cbt.com"
-ADMIN_PASSWORD = "ChangeMe-Dev-123"
+ADMIN_PASSWORD = "123456789"
 
 
 def run_smoke_check(base_url: str) -> int:
