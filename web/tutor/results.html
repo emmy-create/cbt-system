@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Results | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="results-alert" class="alert hidden" role="alert"></div>
+
+    <div class="semester-bar">
+      <div class="semester-bar__field">
+        <label class="field__label" for="results-course-select">Course</label>
+        <select class="select" id="results-course-select">
+          <option value="">Loading courses...</option>
+        </select>
+      </div>
+      <div class="semester-bar__field">
+        <label class="field__label" for="results-exam-select">Exam</label>
+        <select class="select" id="results-exam-select">
+          <option value="">Select a course first</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn--primary btn--sm" id="btn-export-exam" disabled>Export This Exam</button>
+        <button type="button" class="btn btn--outline btn--sm" id="btn-export-course" disabled>Export All Exams in Course</button>
+        <button type="button" class="btn btn--outline btn--sm" id="btn-export-selected" disabled>Export Selected Students (0)</button>
+      </div>
+    </div>
+
+    <section class="kpi-grid mb-6" id="results-kpi-grid" aria-label="Exam results summary"></section>
+
+    <section class="panel">
+      <div class="panel__header">
+        <h2 class="panel__title" id="results-table-title">Results Table</h2>
+        <div class="panel__actions">
+          <span class="text-muted" style="font-size:0.82rem;">Students who wrote appear first; absentees appear last.</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:36px;"><input type="checkbox" id="select-all-results" aria-label="Select all students"></th>
+              <th>Matric Number</th>
+              <th>Full Name</th>
+              <th>Score</th>
+              <th>Percentage</th>
+              <th>Grade</th>
+              <th>Result</th>
+              <th>Submitted</th>
+            </tr>
+          </thead>
+          <tbody id="results-body">
+            <tr><td colspan="8" class="empty-state">Select a course and exam to view results.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/tutor-results.js"></script>
+</body>
+</html>

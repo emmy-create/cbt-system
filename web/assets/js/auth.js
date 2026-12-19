@@ -48,6 +48,27 @@ export async function requireAdmin() {
   }
 }
 
+export async function requireTutor() {
+  if (!getToken()) {
+    window.location.href = "/auth/login.html";
+    return null;
+  }
+  try {
+    const me = await apiRequest("/api/auth/me");
+    if (!me || me.role !== "TUTOR") {
+      clearSession();
+      window.location.href = "/auth/login.html";
+      return null;
+    }
+    setStoredUser(me);
+    return me;
+  } catch (_err) {
+    clearSession();
+    window.location.href = "/auth/login.html";
+    return null;
+  }
+}
+
 export async function logoutWithConfirm() {
   const confirmed = await confirmDialog({
     title: "Log out?",
