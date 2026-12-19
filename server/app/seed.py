@@ -37,8 +37,13 @@ from server.app.security import hash_password
 
 
 DEV_ADMIN_EMAIL = "admin@cbt.com"
-DEV_ADMIN_PASSWORD = "ChangeMe-Dev-123"
-DEV_TUTOR_PASSWORD = "TutorPass-Dev-123"
+DEV_ADMIN_PASSWORD = "123456789"
+DEV_TUTOR_EMAIL = "tutor@cbt.com"
+DEV_TUTOR_NAME = "Test Tutor"
+DEV_TUTOR_PASSWORD = "123456789"
+DEV_STUDENT_MATRIC_PRIMARY = "25/ENG08/001"
+DEV_STUDENT_MATRIC_SECONDARY = "00/ABC00/002"
+DEV_TEST_COURSE_CODE = "TST101"
 DEFAULT_SESSION_NAME = "2025/2026"
 
 
@@ -159,6 +164,19 @@ def seed_database(
             session.add(tutor)
             tutors_by_email[tutor.email] = tutor
 
+        test_tutor = User(
+            role="TUTOR",
+            email=DEV_TUTOR_EMAIL,
+            full_name=DEV_TUTOR_NAME,
+            department="Systems Engineering",
+            phone="555-0199",
+            password_hash=tutor_hash,
+            password_prompt_pending=False,
+            status="ACTIVE",
+        )
+        session.add(test_tutor)
+        tutors_by_email[test_tutor.email] = test_tutor
+
         academic_session = AcademicSession(name=DEFAULT_SESSION_NAME)
         session.add(academic_session)
         session.flush()
@@ -190,6 +208,17 @@ def seed_database(
             courses_by_code[course.code] = course
             if course.department:
                 courses_by_dept.setdefault(course.department, []).append(course)
+
+        test_course = Course(
+            semester_id=first_semester.id,
+            tutor_id=test_tutor.id,
+            code=DEV_TEST_COURSE_CODE,
+            title="Dev Testing Fundamentals",
+            department="Systems Engineering",
+            registration_open=True,
+        )
+        session.add(test_course)
+        courses_by_code[test_course.code] = test_course
         session.flush()
 
         all_courses = list(courses_by_code.values())
@@ -204,18 +233,103 @@ def seed_database(
             )
             session.add(student)
             students_created.append(student)
+
+        dev_students: list[Student] = []
+        existing_matrics = {s.matric_number for s in students_created}
+        for matric, surname, other_names in (
+            (DEV_STUDENT_MATRIC_PRIMARY, "Student", "One"),
+            (DEV_STUDENT_MATRIC_SECONDARY, "Student", "Two"),
+        ):
+            normalised = matric.strip().upper()
+            if normalised not in existing_matrics:
+                dev_student = Student(
+                    matric_number=normalised,
+                    surname=surname,
+                    other_names=other_names,
+                    department="Systems Engineering",
+                    level=100,
+                )
+                session.add(dev_student)
+                students_created.append(dev_student)
+                dev_students.append(dev_student)
+                existing_matrics.add(normalised)
         session.flush()
 
         enrollment_count = 0
+        dev_student_ids = {s.id for s in dev_students}
         for idx, student in enumerate(students_created):
+            if student.id in dev_student_ids:
+                continue
             dept_courses = courses_by_dept.get(student.department or "")
             target_course = dept_courses[0] if dept_courses else all_courses[idx % len(all_courses)]
             session.add(Enrollment(student_id=student.id, course_id=target_course.id))
             enrollment_count += 1
 
+        # Enroll the fixed dev students plus several sample students in the Test Tutor's course.
+        for dev_student in dev_students:
+            session.add(Enrollment(student_id=dev_student.id, course_id=test_course.id))
+            enrollment_count += 1
+        for sample_student in students_created[:5]:
+            if sample_student.id not in dev_student_ids:
+                session.add(Enrollment(student_id=sample_student.id, course_id=test_course.id))
+                enrollment_count += 1
+
         questions_by_course: dict[str, list[dict]] = {}
         for q_item in payload["questions"]:
             questions_by_course.setdefault(q_item["course_code"], []).append(q_item)
+
+        questions_by_course[DEV_TEST_COURSE_CODE] = [
+            {
+                "type": "MULTIPLE_CHOICE",
+                "text": "What is 2 + 2?",
+                "option_a": "3",
+                "option_b": "4",
+                "option_c": "5",
+                "option_d": "6",
+                "correct_option": "B",
+                "marks": 1,
+            },
+            {
+                "type": "MULTIPLE_CHOICE",
+                "text": "Which planet is known as the Red Planet?",
+                "option_a": "Venus",
+                "option_b": "Jupiter",
+                "option_c": "Mars",
+                "option_d": "Mercury",
+                "correct_option": "C",
+                "marks": 1,
+            },
+            {
+                "type": "TRUE_FALSE",
+                "text": "Water freezes at 0 degrees Celsius at standard pressure.",
+                "option_a": "True",
+                "option_b": "False",
+                "option_c": None,
+                "option_d": None,
+                "correct_option": "A",
+                "marks": 1,
+            },
+            {
+                "type": "MULTIPLE_CHOICE",
+                "text": "What does CPU stand for?",
+                "option_a": "Central Processing Unit",
+                "option_b": "Computer Personal Unit",
+                "option_c": "Control Program Utility",
+                "option_d": "Central Power Unit",
+                "correct_option": "A",
+                "marks": 1,
+            },
+            {
+                "type": "TRUE_FALSE",
+                "text": "The Earth is flat.",
+                "option_a": "True",
+                "option_b": "False",
+                "option_c": None,
+                "option_d": None,
+                "correct_option": "B",
+                "marks": 1,
+            },
+        ]
 
         exams_created: list[Exam] = []
         questions_created_count = 0
