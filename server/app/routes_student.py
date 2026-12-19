@@ -27,7 +27,10 @@ from server.app.exam_engine import (
     serialize_question_for_student,
 )
 from server.app.models import Answer, Course, Enrollment, Exam, ExamAttempt, Question, Student, utc_now
-from server.app.security import create_access_token
+from server.app.security import create_access_token, verify_client_token
+
+
+CLIENT_TOKEN_HEADER = "X-CBT-Client-Token"
 
 
 router = APIRouter(tags=["student"])
@@ -153,10 +156,16 @@ def student_login(
 ) -> dict[str, Any]:
     """Authenticate a student by matric number only (browser allowed in dev mode only)."""
     if not settings.dev:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Student login requires the official exam client app.",
-        )
+        client_token = request.headers.get(CLIENT_TOKEN_HEADER)
+        if not verify_client_token(
+            client_token,
+            secret=request.app.state.jwt_secret,
+            server_id=request.app.state.server_id,
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Please use the exam app.",
+            )
 
     ip = get_client_ip(request)
     fail_limiter = getattr(request.app.state, "student_fail_rate_limiter", request.app.state.login_rate_limiter)

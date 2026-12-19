@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connecting — Exam App</title>
+  <style>
+    :root {
+      --bg-a: #1e2d8f;
+      --bg-b: #0f172a;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --primary: #1e3a8a;
+      --primary-hover: #172554;
+      --error-bg: #fef2f2;
+      --error-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, var(--bg-a), var(--bg-b));
+      color: var(--text);
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border-radius: 14px;
+      padding: 32px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
+      border-top: 5px solid var(--primary);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .status {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      margin-right: 8px;
+      border: 2.5px solid #cbd5e1;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      vertical-align: -3px;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .hidden { display: none; }
+    .alert {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--error-bg);
+      color: var(--error-text);
+      font-size: 14px;
+    }
+    .btn {
+      width: 100%;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary {
+      background: #e5e7eb;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+    .btn-secondary:hover { background: #d1d5db; }
+    .divider {
+      border: none;
+      border-top: 1px solid #e5e7eb;
+      margin: 20px 0;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #374151;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      margin-bottom: 12px;
+    }
+    input[type="text"]:focus {
+      outline: 2px solid rgba(30, 58, 138, 0.25);
+      border-color: var(--primary);
+    }
+    .hint {
+      margin: 0 0 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1><span id="spinner" class="spinner"></span><span id="title">Looking for the exam server...</span></h1>
+    <p id="status" class="status">Searching the local network automatically. Please wait a moment.</p>
+    <p id="error" class="alert hidden" role="alert"></p>
+
+    <button id="btn-retry" class="btn btn-secondary" type="button">Retry</button>
+
+    <section id="manual-section">
+      <hr class="divider">
+      <form id="manual-form">
+        <label for="server-input">Server IP Address or Server Code</label>
+        <input id="server-input" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 192.168.1.10:8000 or A1B2C3">
+        <p class="hint">If the server was not found automatically, enter its IP address or 6-character server code.</p>
+        <button id="btn-connect" class="btn btn-primary" type="submit">Connect</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const spinner = document.getElementById("spinner");
+    const titleEl = document.getElementById("title");
+    const statusEl = document.getElementById("status");
+    const errorEl = document.getElementById("error");
+    const btnRetry = document.getElementById("btn-retry");
+    const form = document.getElementById("manual-form");
+    const input = document.getElementById("server-input");
+    const btnConnect = document.getElementById("btn-connect");
+
+    function applyState(state) {
+      if (!state) return;
+      if (state.searching) {
+        spinner.classList.remove("hidden");
+        titleEl.textContent = "Looking for the exam server...";
+        statusEl.textContent = state.message || "Searching the local network automatically. Please wait a moment.";
+        btnRetry.disabled = true;
+        btnConnect.disabled = true;
+      } else {
+        spinner.classList.add("hidden");
+        titleEl.textContent = state.title || "Exam server not found";
+        statusEl.textContent = state.message || "Check that the server is running on this network, then retry or enter its address below.";
+        btnRetry.disabled = false;
+        btnConnect.disabled = false;
+      }
+
+      if (state.error) {
+        errorEl.textContent = state.error;
+        errorEl.classList.remove("hidden");
+      } else {
+        errorEl.textContent = "";
+        errorEl.classList.add("hidden");
+      }
+
+      if (state.lastAddress && !input.value) {
+        input.value = state.lastAddress;
+      }
+    }
+
+    btnRetry.addEventListener("click", async () => {
+      applyState({ searching: true, message: "Searching the local network again..." });
+      await window.cbtClient.retryDiscovery();
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const value = input.value.trim();
+      applyState({ searching: true, message: "Connecting to server..." });
+      const res = await window.cbtClient.manualConnect(value);
+      if (res && !res.ok) {
+        applyState({ searching: false, error: res.error || "Could not connect to the server." });
+      }
+    });
+
+    window.cbtClient.onStatus(applyState);
+    window.cbtClient.getState().then(applyState);
+  </script>
+</body>
+</html>

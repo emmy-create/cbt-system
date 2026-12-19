@@ -1,5 +1,5 @@
 # PROGRESS
-## Current phase: 5 - Hardening and live monitor (done; ready for Phase 6 - Client app)
+## Current phase: 6A - Client shell (done; ready for Phase 6B/6C)
 ## Done
 - Checked Python 3.12 and Git installation
 - Initialized Git repository (`main`) and created `phase-0-setup` branch
@@ -20,11 +20,16 @@
 - Phase 4: Implemented server-authoritative exam engine (`server/app/exam_engine.py`), student auth & exam routes (`server/app/routes_student.py`, `deps.py`, `security.py`, `main.py`), and plain HTML/CSS/ES-module student screens (`web/student/dashboard.html`, `web/student/exam.html`, `web/student/result.html`, `web/assets/js/student-dashboard.js`, `student-exam.js`, `student-result.js`, updated `login.js`, `auth.js`, and tokenized student styles in `app.css`) with reserved empty `#network-button-slot` for Phase 6. Added `tests/test_phase4.py` (7 tests covering matric normalization, dev gate, single session/takeover, per-student question/option shuffle, no leaked answers, refresh/resume, buffered heartbeats & pause/auto-submit, grading & `allow_review`, schedule activation/closing, and no browser pop-ups/storage). All 59 `pytest` tests pass (52 existing + 7 new).
 - Phase 5: Implemented batched heartbeat flushing (~10s background task in `main.py` lifespan), SQLite concurrency hardening (`busy_timeout=30000`, `pool_size=20`, `max_overflow=40`, `commit_with_retry()`), manual tutor pause/resume/extend-time in `server/app/exam_engine.py`, violations endpoint (`POST /api/student/attempts/{attempt_id}/violations`, auto-submit on 3rd violation), failed-matric rate limiter in `server/app/routes_auth.py` & `routes_student.py`, global unhandled-exception handler in `main.py`, Tutor Live Monitor API (`server/app/routes_monitor.py`) with ownership scoping and audit logging, Tutor Live Monitor UI (`web/tutor/monitor.html`, `web/assets/js/tutor-monitor.js`, sidebar link in `tutor-shell.js`) with 5s flicker-free polling and in-page dialogs, `tests/test_phase5.py` (6 tests), and `tools/load_test.py`. Load test (500 students, 3,500 heartbeats, 4,000 answers) passed with 0 lost answers, 0 DB mismatches, 0 errors, and 0 ASGI crashes. All 65 `pytest` tests pass.
 - Phase 5B: Changed default seeded dev admin login from `admin@example.test` to `admin@cbt.com` in `server/app/seed.py`, `tests/test_phase2a.py`, `tools/smoke_check.py`, and `README.md` (password minimum 9 chars and `name@domain.tld` login format unchanged). All 65 `pytest` tests pass.
+- Phase 6A: Built Electron client shell in `client/` (`package.json`, `src/main.js`, `src/preload.js`, `src/discovery.js`, `src/settings.js`, `src/connecting.html`, `README.md`) opening a normal resizable window with DevTools gated strictly behind `CBT_CLIENT_DEV=1`, LAN auto-discovery (UDP broadcast port 45454 + mDNS name fallback -> last known address in `settings.json` storing only `serverId` & `lastAddress` -> manual IP or 6-char server code screen with Retry button), in-memory Electron session partition (no exam data saved on disk), and automatic `X-CBT-Client-Token` header attachment. Added server-side discovery metadata & broadcaster (`server/app/config.py`, `server/app/discovery.py`, `server/app/routes_client.py`, `server/app/main.py`), signed client token helpers (`server/app/security.py`), production-mode enforcement on `POST /api/auth/student-login` (`"Please use the exam app."`, dev mode `CBT_DEV=1` still allows browser, staff/admin unaffected) in `server/app/routes_student.py`, `.gitignore` entries (`client/out/`, `client/release/`), `tools/check_discovery.py`, and `tests/test_phase6a.py` (5 tests). All 70 `pytest` tests pass (65 existing + 5 new).
 ## Next (in order)
-- Phase 6: Client app (Electron kiosk client, server auto-discovery, lockdown rules, network button/overlay, hidden exit with release code, tutor Network Assist screen, silent installer)
+- Phase 6B: Client lockdown rules (kiosk mode, focus/visibility violations, block copy/paste/cut/right-click/print, network lost overlay)
+- Phase 6C: Network button, one-time release codes, hidden instructor exit, tutor Network Assist screen, and silent Windows installer
+- Phase 7: Student information collector
 ## Known problems
 - `server/app/security.py` (`validate_email()`) enforces `name@domain.tld` format (unchanged per owner rule).
 - Local backups and cloud backup link endpoints are not yet implemented (Phases 8 and 9).
+- Node.js/npm is not yet installed on this machine's PATH (required to run `npm install` and `npm start` inside `client/`).
+- Optional Python `zeroconf` package is not installed; UDP broadcast discovery is active by default and mDNS advertising activates automatically if `zeroconf` is installed.
 ## How to run and test
 - Initialise DB: `.venv\Scripts\python.exe -m server.app.db`
 - Seed DB (dev mode): `$env:CBT_DEV="1"; .\.venv\Scripts\python.exe -m server.app.seed` (add `--reset` to wipe and reload)

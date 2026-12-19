@@ -84,3 +84,37 @@ def create_access_token(
 def decode_access_token(token: str, secret: str) -> dict[str, Any]:
     """Decode and validate an HS256 JWT access token. Raises InvalidTokenError on failure."""
     return jwt.decode(token, secret, algorithms=[JWT_ALGORITHM])
+
+
+CLIENT_TOKEN_TYPE = "client_app"
+
+
+def create_client_token(
+    *,
+    server_id: str,
+    secret: str,
+    expire_hours: int = 24,
+) -> str:
+    """Create a signed HS256 client token proving requests come from the exam app."""
+    now = datetime.now(timezone.utc)
+    payload: dict[str, Any] = {
+        "typ": CLIENT_TOKEN_TYPE,
+        "sid": server_id,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(hours=expire_hours)).timestamp()),
+    }
+    return jwt.encode(payload, secret, algorithm=JWT_ALGORITHM)
+
+
+def verify_client_token(token: str | None, *, secret: str, server_id: str) -> bool:
+    """Return True only if token is a valid, unexpired client_app token for this server."""
+    if not token or not isinstance(token, str):
+        return False
+    cleaned = token.strip()
+    if not cleaned:
+        return False
+    try:
+        payload = jwt.decode(cleaned, secret, algorithms=[JWT_ALGORITHM])
+    except InvalidTokenError:
+        return False
+    return payload.get("typ") == CLIENT_TOKEN_TYPE and payload.get("sid") == server_id
