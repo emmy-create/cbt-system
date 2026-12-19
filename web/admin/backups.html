@@ -9,23 +9,53 @@
 </head>
 <body>
   <div id="app-root">
-    <section class="panel">
-      <div class="coming-soon" id="backups-panel">
-        <div class="coming-soon__icon" id="backups-icon"></div>
-        <h2 class="coming-soon__title">Coming in a later phase</h2>
-        <p class="coming-soon__desc">
-          Automatic daily database snapshots, manual backup &amp; restore controls (Phase 8),
-          and cloud backup sync (Phase 9) will appear here once those backend endpoints are added.
-        </p>
+    <div id="backups-alert" class="alert hidden" role="alert"></div>
+
+    <section class="panel" style="border-top: 4px solid var(--accent-blue, var(--primary, #1e40af));">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+        <div>
+          <h2 style="margin: 0;">Local Database Backups</h2>
+          <p id="backups-meta" class="field__hint" style="margin: 4px 0 0;">
+            Automatic daily snapshots keep the last 14 backups in the backups folder.
+          </p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn--outline-primary" id="btn-refresh-backups">Refresh</button>
+          <button type="button" class="btn btn--navy" id="btn-backup-now">Backup now</button>
+        </div>
+      </div>
+
+      <div id="active-exam-banner" class="alert alert--warning hidden" role="status" style="margin-bottom: 14px;">
+        An active exam session is currently in progress. Restoring a backup is blocked until all active exams finish.
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>File Name</th>
+              <th>Kind</th>
+              <th>Date</th>
+              <th>Size</th>
+              <th style="text-align: right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="backups-tbody">
+            <tr>
+              <td colspan="6" style="text-align: center; padding: 24px;">Loading backups...</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
-    <section class="panel">
-      <div class="coming-soon">
+    <section class="panel" style="border-left: 4px solid var(--accent-orange, #d97706);">
+      <div class="coming-soon" style="padding: 18px 8px;">
         <div class="coming-soon__icon" id="cloud-icon"></div>
-        <h2 class="coming-soon__title">Cloud Backup Link — Coming in a later phase</h2>
+        <h2 class="coming-soon__title">Cloud backup: not set up yet</h2>
         <p class="coming-soon__desc">
-          Linking this server to a cloud backup destination and scheduling uploads will be available in Phase 9.
+          Cloud backup upload and scheduling will be added in Phase 9.
         </p>
       </div>
     </section>

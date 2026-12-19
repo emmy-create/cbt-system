@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import sessionmaker
 import uvicorn
 
+from server.app.backups import run_daily_backup_if_due
 from server.app.config import (
     Settings,
     derive_server_code,
@@ -25,6 +26,7 @@ from server.app.logging_setup import configure_logging
 from server.app.routes_admin import router as admin_router
 from server.app.routes_admin_manage import router as admin_manage_router
 from server.app.routes_auth import LoginRateLimiter, router as auth_router
+from server.app.routes_backups import router as backups_router
 from server.app.routes_branding import router as branding_router
 from server.app.routes_client import router as client_router
 from server.app.routes_collector import (
@@ -89,7 +91,24 @@ def create_app(
                     except Exception:
                         http_logger.exception("Batched heartbeat flush failed")
 
+        async def _daily_backup_loop() -> None:
+            # Check once shortly after startup, then hourly.
+            if not owns_engine:
+                try:
+                    await asyncio.to_thread(run_daily_backup_if_due, session_factory, cfg)
+                except Exception:
+                    http_logger.exception("Daily backup check failed")
+            while not stop_event.is_set():
+                try:
+                    await asyncio.wait_for(stop_event.wait(), timeout=3600.0)
+                except asyncio.TimeoutError:
+                    try:
+                        await asyncio.to_thread(run_daily_backup_if_due, session_factory, cfg)
+                    except Exception:
+                        http_logger.exception("Scheduled daily backup failed")
+
         flush_task = asyncio.create_task(_heartbeat_flush_loop())
+        backup_task = asyncio.create_task(_daily_backup_loop())
         try:
             yield
         finally:
@@ -97,10 +116,12 @@ def create_app(
                 broadcaster.stop()
             stop_event.set()
             flush_task.cancel()
-            try:
-                await flush_task
-            except asyncio.CancelledError:
-                pass
+            backup_task.cancel()
+            for task in (flush_task, backup_task):
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
             try:
                 manager.flush_all(session_factory)
             except Exception:
@@ -133,6 +154,7 @@ def create_app(
         window_seconds=COLLECTOR_RATE_LIMIT_WINDOW_SECONDS,
     )
     application.state.exam_manager = manager
+    application.state.recent_clients = {}
 
     @application.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception):
@@ -150,12 +172,15 @@ def create_app(
     @application.middleware("http")
     async def log_requests(request: Request, call_next):
         start = time.perf_counter()
+        path = request.url.path
+        if path not in {"/health", "/api/server/status"} and request.client and request.client.host:
+            application.state.recent_clients[request.client.host] = time.monotonic()
         response = await call_next(request)
         elapsed_ms = (time.perf_counter() - start) * 1000
         http_logger.info(
             "%s %s -> %s (%.1f ms)",
             request.method,
-            request.url.path,
+            path,
             response.status_code,
             elapsed_ms,
         )
@@ -165,11 +190,25 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok", "app": "cbt", "version": "0.0.1"}
 
+    @application.get("/api/server/status")
+    def server_status() -> dict[str, object]:
+        cutoff = time.monotonic() - 60.0
+        clients = application.state.recent_clients
+        stale = [ip for ip, ts in clients.items() if ts < cutoff]
+        for ip in stale:
+            clients.pop(ip, None)
+        return {
+            "status": "ok",
+            "dev": cfg.dev,
+            "connected_clients": len(clients),
+        }
+
     application.include_router(branding_router)
     application.include_router(client_router)
     application.include_router(auth_router)
     application.include_router(admin_router)
     application.include_router(admin_manage_router)
+    application.include_router(backups_router)
     application.include_router(tutor_router)
     application.include_router(monitor_router)
     application.include_router(network_assist_router)
