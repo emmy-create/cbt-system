@@ -35,7 +35,7 @@ ADMIN_PASSWORD = "AdminPass123"
 TUTOR_PASSWORD = "TutorPass123"
 
 
-def _settings(tmp_path: Path, *, dev: bool = False) -> Settings:
+def _settings(tmp_path: Path, *, dev: bool = True) -> Settings:
     return Settings(
         host="127.0.0.1",
         port=8000,

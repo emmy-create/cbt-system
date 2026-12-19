@@ -17,6 +17,7 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
 from server.app.audit import record_audit
+from server.app.licensing import ensure_tutor_limit
 from server.app.deps import get_client_ip, get_db, require_admin
 from server.app.models import (
     AcademicSession,
@@ -585,6 +586,7 @@ def create_tutor(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
+    ensure_tutor_limit(request, db, adding=1)
     full_name = _clean(body.full_name)
     if not full_name:
         _fail(status.HTTP_400_BAD_REQUEST, "Full name is required.")

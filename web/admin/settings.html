@@ -87,6 +87,59 @@
       </section>
     </div>
 
+    <!-- Offline Licence -->
+    <section class="panel" id="licence">
+      <div class="panel__header">
+        <h2 class="panel__title"><span id="icon-licence"></span>Licence</h2>
+        <div class="panel__actions" id="licence-status-badge"></div>
+      </div>
+      <div class="panel__body">
+        <div id="licence-alert" class="alert hidden" role="alert"></div>
+
+        <div class="form-grid mb-4" id="licence-details">
+          <div class="field">
+            <label class="field__label">Customer</label>
+            <div class="input" style="background:var(--color-surface-alt);" id="lic-customer">&mdash;</div>
+          </div>
+          <div class="field">
+            <label class="field__label">Edition</label>
+            <div class="input" style="background:var(--color-surface-alt);" id="lic-edition">&mdash;</div>
+          </div>
+          <div class="field">
+            <label class="field__label">Expiry Date</label>
+            <div class="input" style="background:var(--color-surface-alt);" id="lic-expiry">&mdash;</div>
+          </div>
+          <div class="field">
+            <label class="field__label">Limits</label>
+            <div class="input" style="background:var(--color-surface-alt);" id="lic-limits">&mdash;</div>
+          </div>
+        </div>
+
+        <div class="field mb-4">
+          <label class="field__label">Features</label>
+          <div class="input" style="background:var(--color-surface-alt);" id="lic-features">&mdash;</div>
+        </div>
+
+        <div class="field mb-4">
+          <label class="field__label" for="lic-machine-id">Machine ID (send this for offline renewal)</label>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input class="input" type="text" id="lic-machine-id" readonly style="flex:1;min-width:220px;font-family:monospace;">
+            <button type="button" class="btn btn--outline" id="btn-copy-machine-id">Copy</button>
+          </div>
+        </div>
+
+        <form id="form-upload-licence" novalidate>
+          <div class="field">
+            <label class="field__label" for="lic-file-input">Upload Signed Licence File (.lic or .json, max 64 KB)</label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input class="input input--plain" type="file" id="lic-file-input" accept=".lic,.json" style="flex:1;min-width:220px;">
+              <button type="submit" class="btn btn--primary" id="btn-upload-licence">Upload Licence</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <!-- Cloud Backup Link placeholder -->
     <section class="panel">
       <div class="panel__header">

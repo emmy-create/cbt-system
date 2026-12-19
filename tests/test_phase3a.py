@@ -30,7 +30,7 @@ def _settings(tmp_path: Path) -> Settings:
     return Settings(
         host="127.0.0.1",
         port=8000,
-        dev=False,
+        dev=True,
         base_dir=ROOT_DIR,
         data_dir=tmp_path / "data",
         logs_dir=tmp_path / "logs",

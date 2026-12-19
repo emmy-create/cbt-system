@@ -34,6 +34,7 @@ from server.app.routes_collector import (
     COLLECTOR_RATE_LIMIT_WINDOW_SECONDS,
     router as collector_router,
 )
+from server.app.routes_licensing import router as licensing_router
 from server.app.routes_monitor import router as monitor_router
 from server.app.routes_network_assist import router as network_assist_router
 from server.app.routes_student import router as student_router
@@ -209,6 +210,7 @@ def create_app(
     application.include_router(admin_router)
     application.include_router(admin_manage_router)
     application.include_router(backups_router)
+    application.include_router(licensing_router)
     application.include_router(tutor_router)
     application.include_router(monitor_router)
     application.include_router(network_assist_router)

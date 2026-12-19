@@ -23,7 +23,7 @@ from server.app.routes_auth import LoginRateLimiter
 from server.app.security import create_access_token, hash_password
 
 
-def _make_app(tmp_path: Path, *, dev: bool = False):
+def _make_app(tmp_path: Path, *, dev: bool = True):
     data_dir = tmp_path / "data"
     logs_dir = tmp_path / "logs"
     data_dir.mkdir(parents=True, exist_ok=True)
