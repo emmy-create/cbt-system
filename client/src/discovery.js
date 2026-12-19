@@ -108,6 +108,7 @@ async function fetchClientToken(baseUrl, timeoutMs = 4000) {
   }
   return {
     token: String(data.client_token),
+    releaseSecret: typeof data.release_secret === "string" ? data.release_secret : "",
     serverId: String(data.server_id || ""),
     serverCode: String(data.server_code || ""),
   };
