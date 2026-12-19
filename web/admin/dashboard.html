@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="dashboard-alert" class="alert hidden" role="alert"></div>
+
+    <section class="kpi-grid" id="kpi-grid" aria-label="Dashboard summary"></section>
+
+    <section class="panel">
+      <div class="panel__header">
+        <h2 class="panel__title">
+          Tutor Accounts
+          <span class="panel__count" id="preview-tutors-count">(0)</span>
+        </h2>
+        <div class="panel__actions">
+          <a href="/admin/tutors.html" class="btn btn--primary btn--sm" id="btn-manage-tutors">
+            Manage Tutors &rarr;
+          </a>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Full Name</th>
+              <th>Email</th>
+              <th>Department</th>
+              <th>Phone</th>
+              <th>Status</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody id="preview-tutors-body">
+            <tr><td colspan="6" class="empty-state">Loading tutor accounts...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel__header">
+        <h2 class="panel__title">System Statistics</h2>
+        <div class="panel__actions">
+          <button type="button" class="btn btn--outline btn--sm" id="btn-refresh-stats">
+            Refresh Stats
+          </button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Key</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody id="stats-body">
+            <tr><td colspan="2" class="empty-state">Loading statistics...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/admin-dashboard.js"></script>
+</body>
+</html>

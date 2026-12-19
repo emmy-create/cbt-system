@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Audit Log | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="audit-alert" class="alert hidden" role="alert"></div>
+
+    <section class="panel">
+      <div class="panel__header">
+        <h2 class="panel__title">
+          Audit Log
+          <span class="panel__count" id="audit-count">(0)</span>
+        </h2>
+        <div class="panel__actions">
+          <button type="button" class="btn btn--outline btn--sm" id="btn-clear-audit">Clear Filters</button>
+          <button type="button" class="btn btn--primary btn--sm" id="btn-refresh-audit">Refresh</button>
+        </div>
+      </div>
+
+      <form class="panel__toolbar" id="audit-filter-form">
+        <label class="sr-only" for="audit-user">Filter by user or target</label>
+        <input
+          type="text"
+          id="audit-user"
+          class="input input--plain input--search"
+          placeholder="User email, name, or target..."
+          autocomplete="off"
+        >
+        <label class="sr-only" for="audit-action">Filter by action</label>
+        <select id="audit-action" class="select select--plain select--compact">
+          <option value="">All Actions</option>
+          <option value="LOGIN_SUCCESS">LOGIN_SUCCESS</option>
+          <option value="LOGIN_FAILURE">LOGIN_FAILURE</option>
+          <option value="ACCOUNT_LOCKED">ACCOUNT_LOCKED</option>
+          <option value="ACCOUNT_UNLOCKED">ACCOUNT_UNLOCKED</option>
+          <option value="PASSWORD_CHANGED">PASSWORD_CHANGED</option>
+          <option value="BRANDING_UPDATED">BRANDING_UPDATED</option>
+          <option value="SETUP_COMPLETED">SETUP_COMPLETED</option>
+          <option value="SESSION_CREATED">SESSION_CREATED</option>
+          <option value="SESSION_RENAMED">SESSION_RENAMED</option>
+          <option value="SESSION_DELETED">SESSION_DELETED</option>
+          <option value="TUTOR_ASSIGNED">TUTOR_ASSIGNED</option>
+          <option value="TUTOR_UNASSIGNED">TUTOR_UNASSIGNED</option>
+          <option value="TUTOR_CREATED">TUTOR_CREATED</option>
+          <option value="TUTOR_EDITED">TUTOR_EDITED</option>
+          <option value="TUTOR_PASSWORD_RESET">TUTOR_PASSWORD_RESET</option>
+          <option value="TUTOR_ARCHIVED">TUTOR_ARCHIVED</option>
+          <option value="TUTOR_RESTORED">TUTOR_RESTORED</option>
+          <option value="TUTOR_DELETED">TUTOR_DELETED</option>
+          <option value="TUTOR_TRANSFERRED">TUTOR_TRANSFERRED</option>
+          <option value="TUTOR_REASSIGNED">TUTOR_REASSIGNED</option>
+          <option value="STUDENT_CORRECTED">STUDENT_CORRECTED</option>
+          <option value="STUDENT_DELETED">STUDENT_DELETED</option>
+        </select>
+        <input type="date" id="audit-from" class="input input--plain" style="width:auto;" aria-label="From date" title="From date">
+        <input type="date" id="audit-to" class="input input--plain" style="width:auto;" aria-label="To date" title="To date">
+        <button type="submit" class="btn btn--navy btn--sm">Apply</button>
+      </form>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Who</th>
+              <th>Action</th>
+              <th>Target</th>
+              <th>Detail</th>
+              <th>Time</th>
+              <th>IP</th>
+            </tr>
+          </thead>
+          <tbody id="audit-body">
+            <tr><td colspan="6" class="empty-state">Loading audit entries...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel__footer" id="audit-pagination"></div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/admin-audit.js"></script>
+</body>
+</html>

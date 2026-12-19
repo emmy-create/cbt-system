@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Initial Setup | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card auth-card--wide">
+    <div class="auth-brand">
+      <div class="auth-logo-fallback">CBT</div>
+      <h1 class="auth-title">First-Run Setup</h1>
+      <p class="auth-subtitle">Configure your institution branding and create the first Admin account.</p>
+    </div>
+
+    <div id="setup-alert" class="alert hidden" role="alert"></div>
+
+    <form id="form-setup" novalidate>
+      <div class="form-grid">
+        <div class="field form-grid__full">
+          <label class="field__label" for="inst-name">Institution Name <span class="field__req">*</span></label>
+          <input class="input" type="text" id="inst-name" name="institution_name" placeholder="e.g. Example College" required>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="primary-colour">Primary Colour</label>
+          <div class="colour-input-row">
+            <input class="colour-swatch" type="color" id="primary-picker" value="#1d4ed8">
+            <input class="input" type="text" id="primary-colour" name="primary_colour" value="#1d4ed8" placeholder="#1d4ed8">
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="accent-colour">Accent Colour</label>
+          <div class="colour-input-row">
+            <input class="colour-swatch" type="color" id="accent-picker" value="#ffffff">
+            <input class="input" type="text" id="accent-colour" name="accent_colour" value="#ffffff" placeholder="#ffffff">
+          </div>
+        </div>
+
+        <div class="field form-grid__full">
+          <label class="field__label" for="setup-logo">Institution Logo (optional)</label>
+          <input class="input input--plain" type="file" id="setup-logo" name="logo" accept=".png,.jpg,.jpeg,.svg">
+          <span class="field__hint">PNG, JPG, or SVG (max 1 MB).</span>
+        </div>
+
+        <div class="field form-grid__full">
+          <label class="field__label" for="admin-name">Admin Full Name <span class="field__req">*</span></label>
+          <input class="input" type="text" id="admin-name" name="admin_full_name" placeholder="Full name" required>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="admin-email">Admin Login Email <span class="field__req">*</span></label>
+          <input class="input" type="text" id="admin-email" name="admin_email" placeholder="example@nh.com" autocomplete="off" required>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="admin-password">Admin Password <span class="field__req">*</span></label>
+          <input class="input" type="password" id="admin-password" name="admin_password" placeholder="Minimum 9 characters" autocomplete="new-password" required>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn--navy btn--full mt-6" id="btn-setup-submit">
+        Complete Setup
+      </button>
+    </form>
+
+    <p class="auth-footer">
+      Already configured? <a href="/auth/login.html">Go to Login</a>
+    </p>
+  </main>
+
+  <script type="module" src="/assets/js/setup.js"></script>
+</body>
+</html>

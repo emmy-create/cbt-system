@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div class="settings-grid">
+      <!-- Change Own Password -->
+      <section class="panel">
+        <div class="panel__header">
+          <h2 class="panel__title"><span id="icon-lock"></span>Change Password</h2>
+        </div>
+        <div class="panel__body">
+          <div id="pw-alert" class="alert hidden" role="alert"></div>
+          <form id="form-change-password" novalidate>
+            <div class="field">
+              <label class="field__label" for="pw-current">Current Password</label>
+              <input class="input" type="password" id="pw-current" placeholder="Enter current password" autocomplete="current-password" required>
+            </div>
+            <div class="field">
+              <label class="field__label" for="pw-new">New Password</label>
+              <input class="input" type="password" id="pw-new" placeholder="Minimum 9 characters" autocomplete="new-password" required>
+            </div>
+            <div class="field">
+              <label class="field__label" for="pw-confirm">Confirm New Password</label>
+              <input class="input" type="password" id="pw-confirm" placeholder="Confirm new password" autocomplete="new-password" required>
+            </div>
+            <button type="submit" class="btn btn--primary mt-2" id="btn-update-password">
+              Update Password
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Branding -->
+      <section class="panel">
+        <div class="panel__header">
+          <h2 class="panel__title"><span id="icon-palette"></span>Institution Branding</h2>
+        </div>
+        <div class="panel__body">
+          <div id="brand-alert" class="alert hidden" role="alert"></div>
+          <form id="form-branding" novalidate>
+            <div class="field">
+              <label class="field__label" for="brand-name-input">Institution Name</label>
+              <input class="input" type="text" id="brand-name-input" placeholder="e.g. Example College" required>
+            </div>
+
+            <div class="form-grid mb-4">
+              <div class="field">
+                <label class="field__label" for="brand-primary">Primary Colour</label>
+                <div class="colour-input-row">
+                  <input class="colour-swatch" type="color" id="brand-primary-picker" value="#1d4ed8">
+                  <input class="input" type="text" id="brand-primary" placeholder="#1d4ed8">
+                </div>
+              </div>
+              <div class="field">
+                <label class="field__label" for="brand-accent">Accent Colour</label>
+                <div class="colour-input-row">
+                  <input class="colour-swatch" type="color" id="brand-accent-picker" value="#ffffff">
+                  <input class="input" type="text" id="brand-accent" placeholder="#ffffff">
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="brand-logo-file">Institution Logo</label>
+              <div class="logo-preview mb-3">
+                <div id="brand-logo-preview-slot"></div>
+                <div>
+                  <div style="font-size:0.86rem;font-weight:600;color:var(--color-navy);">Current Logo</div>
+                  <div class="field__hint">Upload PNG, JPG, or SVG (max 1 MB).</div>
+                </div>
+              </div>
+              <input class="input input--plain" type="file" id="brand-logo-file" accept=".png,.jpg,.jpeg,.svg">
+            </div>
+
+            <button type="submit" class="btn btn--primary mt-2" id="btn-save-branding">
+              Save Branding
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Cloud Backup Link placeholder -->
+    <section class="panel">
+      <div class="panel__header">
+        <h2 class="panel__title"><span id="icon-cloud"></span>Cloud Backup Link</h2>
+      </div>
+      <div class="panel__body">
+        <div class="alert alert--info" style="margin:0;">
+          <div>
+            <strong>Coming in a later phase:</strong> Configuring a cloud backup link will be available in Phase 9.
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/admin-settings.js"></script>
+</body>
+</html>
