@@ -66,8 +66,9 @@ def create_access_token(
     role: str,
     secret: str,
     expire_hours: int = 8,
+    extra_claims: dict[str, Any] | None = None,
 ) -> str:
-    """Create a signed HS256 JWT access token for staff authentication."""
+    """Create a signed HS256 JWT access token for staff or student authentication."""
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
         "sub": str(user_id),
@@ -75,6 +76,8 @@ def create_access_token(
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(hours=expire_hours)).timestamp()),
     }
+    if extra_claims:
+        payload.update(extra_claims)
     return jwt.encode(payload, secret, algorithm=JWT_ALGORITHM)
 
 

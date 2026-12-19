@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CBT Exam</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body class="exam-taking-page">
+  <header class="exam-header">
+    <div class="exam-header__student">
+      <div class="exam-header__name" id="exam-student-name">—</div>
+      <div class="exam-header__matric" id="exam-student-matric">—</div>
+      <div class="exam-header__title" id="exam-title">—</div>
+      <div class="exam-header__meta" id="exam-meta">—</div>
+    </div>
+
+    <div class="exam-timer" id="exam-timer" aria-live="polite">
+      <span aria-hidden="true">&#9201;</span>
+      <span id="exam-timer-text">--:--</span>
+    </div>
+
+    <div class="exam-header__actions">
+      <span class="exam-save-status" id="save-status"></span>
+      <button type="button" class="btn btn--success" id="btn-open-submit">Submit Exam</button>
+    </div>
+  </header>
+
+  <div class="exam-layout">
+    <main class="exam-main">
+      <div>
+        <div id="exam-alert" class="alert hidden mb-4" role="alert"></div>
+
+        <section class="exam-question-card" id="question-section">
+          <div class="exam-q-badges">
+            <span class="exam-q-badge" id="q-number-badge">Q1</span>
+            <span class="exam-q-type" id="q-type-badge">MULTIPLE CHOICE</span>
+          </div>
+          <h2 class="exam-q-text" id="q-text">Loading question...</h2>
+          <div class="exam-options" id="q-options"></div>
+        </section>
+      </div>
+
+      <nav class="exam-nav-bar" aria-label="Question navigation">
+        <button type="button" class="btn btn--secondary" id="btn-prev">Previous</button>
+        <div style="display:flex; gap:10px;">
+          <button type="button" class="btn btn--primary" id="btn-next">Next</button>
+        </div>
+      </nav>
+    </main>
+
+    <aside class="exam-sidebar" aria-label="Question navigator">
+      <h3 class="exam-sidebar__title">Questions</h3>
+      <div class="exam-progress-track">
+        <div class="exam-progress-fill" id="progress-fill"></div>
+      </div>
+      <div class="exam-progress-text" id="progress-text">0 / 0 answered</div>
+      <div class="exam-q-grid" id="question-grid"></div>
+    </aside>
+  </div>
+
+  <!-- Reserved empty spot for Phase 6 network button -->
+  <div id="network-button-slot" class="network-button-slot" aria-hidden="true"></div>
+
+  <script type="module" src="/assets/js/student-exam.js"></script>
+</body>
+</html>

@@ -40,20 +40,44 @@ function selectTab(mode) {
 tabStudent.addEventListener("click", () => selectTab("student"));
 tabStaff.addEventListener("click", () => selectTab("staff"));
 
-formStudent.addEventListener("submit", (event) => {
+formStudent.addEventListener("submit", async (event) => {
   event.preventDefault();
+  setAlert(alertEl, "");
   const input = document.getElementById("student-matric");
   const normalized = input.value.trim().toUpperCase();
   input.value = normalized;
+  const submitBtn = document.getElementById("btn-student-login");
+
   if (!normalized) {
     setAlert(alertEl, "Please enter your Matric Number.", "error");
     return;
   }
-  setAlert(
-    alertEl,
-    `Matric number recorded as "${normalized}". Student exam login is not available on this server yet (coming in Phase 4).`,
-    "info"
-  );
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Signing in...";
+  try {
+    const result = await apiRequest("/api/auth/student-login", {
+      method: "POST",
+      body: { matric_number: normalized },
+      auth: false,
+      redirectOn401: false,
+    });
+    setToken(result.access_token);
+    setStoredUser({
+      role: result.role,
+      student_id: result.student_id,
+      full_name: result.full_name,
+      matric_number: result.matric_number,
+      department: result.department,
+      level: result.level,
+    });
+    window.location.href = "/student/dashboard.html";
+  } catch (err) {
+    setAlert(alertEl, err.message, "error");
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Login as Student";
+  }
 });
 
 formStaff.addEventListener("submit", async (event) => {

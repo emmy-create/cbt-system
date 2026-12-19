@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body class="student-page">
+  <header class="student-topbar">
+    <div class="student-topbar__brand">
+      <span id="student-logo-slot"></span>
+      <span data-brand-name>CBT System</span>
+    </div>
+    <div class="student-topbar__right">
+      <div class="student-topbar__identity">
+        <div class="student-topbar__name" id="student-full-name">—</div>
+        <div class="student-topbar__matric" id="student-matric">—</div>
+      </div>
+      <button type="button" class="student-topbar__logout" id="btn-student-logout">Logout</button>
+    </div>
+  </header>
+
+  <main class="student-main">
+    <div class="student-section-head">
+      <h1>Available Exams</h1>
+      <p id="exam-count-text">Loading exams...</p>
+    </div>
+
+    <div id="dashboard-alert" class="alert hidden mb-4" role="alert"></div>
+
+    <div id="empty-state" class="student-empty-card hidden">
+      <div class="student-empty-card__icon" aria-hidden="true">&#128235;</div>
+      <h2>No Exams Available</h2>
+      <p>There are no active exams available for your matric number at this time. Please check back later or contact your tutor.</p>
+    </div>
+
+    <div id="exam-grid" class="student-exam-grid"></div>
+  </main>
+
+  <!-- Reserved empty spot for Phase 6 network button -->
+  <div id="network-button-slot" class="network-button-slot" aria-hidden="true"></div>
+
+  <script type="module" src="/assets/js/student-dashboard.js"></script>
+</body>
+</html>
