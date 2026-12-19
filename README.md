@@ -68,7 +68,7 @@ With the server running at `http://127.0.0.1:8000`, `CBT_DEV=1`, and the seeded 
 .venv\Scripts\python.exe tools\smoke_check.py
 ```
 
-This logs in as the seeded admin (`admin@example.test`), checks `/api/auth/me`, `/api/branding`, and `/api/admin/audit`, and prints `PASS` or `FAIL` for each check.
+This logs in as the seeded admin (`admin@cbt.com`), checks `/api/auth/me`, `/api/branding`, and `/api/admin/audit`, and prints `PASS` or `FAIL` for each check.
 
 ## Run tests
 

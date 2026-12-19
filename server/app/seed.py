@@ -36,7 +36,7 @@ from server.app.models import (
 from server.app.security import hash_password
 
 
-DEV_ADMIN_EMAIL = "admin@example.test"
+DEV_ADMIN_EMAIL = "admin@cbt.com"
 DEV_ADMIN_PASSWORD = "ChangeMe-Dev-123"
 DEV_TUTOR_PASSWORD = "TutorPass-Dev-123"
 DEFAULT_SESSION_NAME = "2025/2026"
