@@ -45,6 +45,20 @@ class Settings:
     discovery_enabled: bool = False
     discovery_port: int = DEFAULT_DISCOVERY_PORT
     mdns_name: str = DEFAULT_MDNS_NAME
+    backups_dir_override: Path | None = None
+
+    @property
+    def backups_dir(self) -> Path:
+        return self.backups_dir_override or (self.base_dir / "backups")
+
+    @property
+    def database_path(self) -> Path | None:
+        prefix = "sqlite:///"
+        if self.database_url.startswith(prefix):
+            raw = self.database_url[len(prefix):]
+            if raw and raw != ":memory:":
+                return Path(raw)
+        return None
 
     @property
     def jwt_secret_path(self) -> Path:
@@ -119,6 +133,8 @@ def get_settings() -> Settings:
     discovery_disabled = os.getenv("CBT_DISABLE_DISCOVERY", "").strip() == "1"
     discovery_port = _parse_int(os.getenv("CBT_DISCOVERY_PORT"), DEFAULT_DISCOVERY_PORT)
     mdns_name = os.getenv("CBT_MDNS_NAME", DEFAULT_MDNS_NAME).strip() or DEFAULT_MDNS_NAME
+    env_backups_dir = os.getenv("CBT_BACKUPS_DIR", "").strip()
+    backups_dir_override = Path(env_backups_dir) if env_backups_dir else None
 
     return Settings(
         host=host,
@@ -133,4 +149,5 @@ def get_settings() -> Settings:
         discovery_enabled=not discovery_disabled,
         discovery_port=discovery_port,
         mdns_name=mdns_name,
+        backups_dir_override=backups_dir_override,
     )
