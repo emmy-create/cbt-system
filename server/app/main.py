@@ -16,6 +16,7 @@ from server.app.routes_admin import router as admin_router
 from server.app.routes_admin_manage import router as admin_manage_router
 from server.app.routes_auth import LoginRateLimiter, router as auth_router
 from server.app.routes_branding import router as branding_router
+from server.app.routes_tutor import router as tutor_router
 
 
 def create_app(
@@ -81,6 +82,7 @@ def create_app(
     application.include_router(auth_router)
     application.include_router(admin_router)
     application.include_router(admin_manage_router)
+    application.include_router(tutor_router)
 
     if cfg.web_dir.exists():
         application.mount(
