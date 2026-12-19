@@ -61,6 +61,31 @@ class LoginRateLimiter:
             bucket.append(now)
             return True
 
+    def is_limited(self, key: str) -> bool:
+        """Return True if key has already reached max_attempts within the window."""
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            bucket = self._attempts[key]
+            while bucket and bucket[0] < cutoff:
+                bucket.popleft()
+            return len(bucket) >= self.max_attempts
+
+    def record_failure(self, key: str) -> None:
+        """Record a failed attempt for key."""
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            bucket = self._attempts[key]
+            while bucket and bucket[0] < cutoff:
+                bucket.popleft()
+            bucket.append(now)
+
+    def reset(self, key: str) -> None:
+        """Clear recorded failures for key (e.g. after successful login)."""
+        with self._lock:
+            self._attempts.pop(key, None)
+
 
 class StaffLoginRequest(BaseModel):
     email: str

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Monitor | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div class="toolbar">
+      <div class="toolbar__group">
+        <label class="sr-only" for="monitor-exam-select">Active Exam</label>
+        <select id="monitor-exam-select" class="input" style="min-width: 280px;">
+          <option value="">Select an active exam...</option>
+        </select>
+        <input
+          type="search"
+          id="monitor-search"
+          class="input"
+          placeholder="Search name or matric (00/ABC00/000)"
+          style="min-width: 240px;"
+        >
+      </div>
+      <div class="toolbar__group">
+        <span class="text-muted" id="monitor-last-updated" style="font-size: 0.85rem;">Auto-refresh: 5s</span>
+        <button type="button" class="btn btn--outline btn--sm" id="btn-monitor-refresh">Refresh now</button>
+      </div>
+    </div>
+
+    <div class="stats-grid mt-3" id="monitor-summary-grid">
+      <article class="card card--accent-left card--accent-success">
+        <div class="stat-label">Online</div>
+        <div class="stat-value" id="stat-online">0</div>
+      </article>
+      <article class="card card--accent-left card--accent-warning">
+        <div class="stat-label">Paused</div>
+        <div class="stat-value" id="stat-paused">0</div>
+      </article>
+      <article class="card card--accent-left card--accent-navy">
+        <div class="stat-label">Submitted</div>
+        <div class="stat-value" id="stat-submitted">0</div>
+      </article>
+      <article class="card card--accent-left card--accent-pink">
+        <div class="stat-label">Not Started</div>
+        <div class="stat-value" id="stat-not-started">0</div>
+      </article>
+    </div>
+
+    <section class="card mt-3">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title" id="monitor-exam-title">Students</h2>
+          <p class="card__subtitle" id="monitor-exam-meta">Choose an active exam above to monitor live progress.</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Matric</th>
+              <th>Status</th>
+              <th>Answered</th>
+              <th>Time Left</th>
+              <th>Violations</th>
+              <th>IP Address</th>
+              <th>PC Name</th>
+              <th style="text-align: right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="monitor-table-body">
+            <tr>
+              <td colspan="9" class="text-center text-muted" style="padding: 2rem;">
+                No active exam selected.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/tutor-monitor.js"></script>
+</body>
+</html>

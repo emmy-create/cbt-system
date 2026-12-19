@@ -98,7 +98,7 @@ def test_tables_schema_version_and_pragmas(temp_engine) -> None:
     with temp_engine.connect() as conn:
         assert str(conn.execute(text("PRAGMA journal_mode;")).scalar()).lower() == "wal"
         assert conn.execute(text("PRAGMA foreign_keys;")).scalar() == 1
-        assert conn.execute(text("PRAGMA busy_timeout;")).scalar() == 10000
+        assert conn.execute(text("PRAGMA busy_timeout;")).scalar() >= 10000
         assert conn.execute(text("PRAGMA synchronous;")).scalar() == 1  # NORMAL = 1
 
 

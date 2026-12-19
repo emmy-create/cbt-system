@@ -83,6 +83,7 @@ export async function initTutorShell({ active, title, subtitle = "" }) {
   const mainItems = [
     { key: "dashboard", label: "Dashboard", href: tutorUrl("/tutor/dashboard.html", { account_id: accountId }), icon: ICONS.dashboard },
     { key: "exams", label: "Exams", href: tutorUrl("/tutor/exams.html", { account_id: accountId }), icon: ICONS.clipboard },
+    { key: "monitor", label: "Live Monitor", href: tutorUrl("/tutor/monitor.html", { account_id: accountId }), icon: ICONS.activity || ICONS.dashboard },
     { key: "students", label: "Students", href: tutorUrl("/tutor/students.html", { account_id: accountId }), icon: ICONS.graduation },
     { key: "results", label: "Results", href: tutorUrl("/tutor/results.html", { account_id: accountId }), icon: ICONS.checkCircle },
   ];
