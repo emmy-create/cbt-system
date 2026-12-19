@@ -24,8 +24,19 @@ def create_db_engine(settings: Settings | None = None) -> Engine:
     if is_sqlite:
         cfg.data_dir.mkdir(parents=True, exist_ok=True)
 
-    connect_args = {"check_same_thread": False, "timeout": 10.0} if is_sqlite else {}
-    db_engine = create_engine(cfg.database_url, connect_args=connect_args, future=True)
+    is_memory = ":memory:" in cfg.database_url
+    connect_args = {"check_same_thread": False, "timeout": 30.0} if is_sqlite else {}
+    engine_kwargs: dict = {"connect_args": connect_args, "future": True}
+    if not (is_sqlite and is_memory):
+        engine_kwargs.update(
+            {
+                "pool_size": 20,
+                "max_overflow": 40,
+                "pool_timeout": 30.0,
+                "pool_pre_ping": True,
+            }
+        )
+    db_engine = create_engine(cfg.database_url, **engine_kwargs)
 
     if is_sqlite:
         @event.listens_for(db_engine, "connect")
@@ -34,7 +45,7 @@ def create_db_engine(settings: Settings | None = None) -> Engine:
             cursor.execute("PRAGMA journal_mode=WAL;")
             cursor.execute("PRAGMA synchronous=NORMAL;")
             cursor.execute("PRAGMA foreign_keys=ON;")
-            cursor.execute("PRAGMA busy_timeout=10000;")
+            cursor.execute("PRAGMA busy_timeout=30000;")
             cursor.close()
 
     return db_engine

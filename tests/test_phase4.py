@@ -340,13 +340,14 @@ def test_answers_survive_refresh_and_resume_elsewhere(tmp_path: Path):
             _assert_no_correct_answer_leaked(body)
             saved_pairs[str(q["id"])] = orig_key
 
-        # Simulate heartbeat ticks (5s, 10s)
+        # Simulate heartbeat ticks (5s, 10s) — buffered in memory until batch flush
         clock.advance(5.0)
         hb1 = client.post(f"/api/student/attempts/{attempt_id}/heartbeat", headers=_auth_header(t1)).json()
         assert hb1["flushed"] is False  # buffered in memory
         clock.advance(6.0)
         hb2 = client.post(f"/api/student/attempts/{attempt_id}/heartbeat", headers=_auth_header(t1)).json()
-        assert hb2["flushed"] is True  # flushed after >=10s
+        assert hb2["flushed"] is False  # flushed in batch by background task
+        assert app.state.exam_manager.flush_all(app.state.session_factory) >= 1
 
         # Simulate browser refresh
         refreshed = client.get(f"/api/student/attempts/{attempt_id}", headers=_auth_header(t1)).json()

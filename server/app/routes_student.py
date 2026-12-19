@@ -18,10 +18,12 @@ from server.app.exam_engine import (
     FINAL_STATUSES,
     HEARTBEAT_INTERVAL_SECONDS,
     build_attempt_orders,
+    commit_with_retry,
     finalize_attempt,
     grade_message,
     is_exam_active,
     normalize_matric,
+    record_violation,
     serialize_question_for_student,
 )
 from server.app.models import Answer, Course, Enrollment, Exam, ExamAttempt, Question, Student, utc_now
@@ -43,6 +45,10 @@ class StartExamRequest(BaseModel):
 class SaveAnswerRequest(BaseModel):
     question_id: int
     selected_option: str
+
+
+class ReportViolationRequest(BaseModel):
+    kind: str = "FOCUS_LOST"
 
 
 def _student_full_name(student: Student) -> str:
@@ -153,14 +159,17 @@ def student_login(
         )
 
     ip = get_client_ip(request)
-    if not request.app.state.login_rate_limiter.allow(f"student:{ip}"):
+    fail_limiter = getattr(request.app.state, "student_fail_rate_limiter", request.app.state.login_rate_limiter)
+    limit_key = f"student_fail:{ip}"
+    if fail_limiter.is_limited(limit_key):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many login attempts. Please wait a minute and try again.",
+            detail="Too many failed matric login attempts. Please wait a minute and try again.",
         )
 
     matric = normalize_matric(payload.matric_number)
     if not matric:
+        fail_limiter.record_failure(limit_key)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Please enter your matric number.",
@@ -170,6 +179,7 @@ def student_login(
         select(Student).where(Student.matric_number == matric)
     ).scalars().first()
     if student is None:
+        fail_limiter.record_failure(limit_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="No student found with that matric number.",
@@ -394,7 +404,7 @@ def start_or_resume_exam(
         attempt.computer_name = computer_name
         attempt.status = "IN_PROGRESS"
         attempt.last_heartbeat_at = utc_now()
-        db.commit()
+        commit_with_retry(db)
         db.refresh(attempt)
         manager.sync_attempt_start(attempt)
         return _build_attempt_payload(attempt, exam, course, student, db, manager)
@@ -430,7 +440,7 @@ def start_or_resume_exam(
         option_order_json=json.dumps(option_order),
     )
     db.add(attempt)
-    db.commit()
+    commit_with_retry(db)
     db.refresh(attempt)
     manager.sync_attempt_start(attempt)
     return _build_attempt_payload(attempt, exam, course, student, db, manager)
@@ -506,7 +516,7 @@ def save_answer(
     else:
         existing.selected_option = selected
         existing.saved_at = utc_now()
-    db.commit()
+    commit_with_retry(db)
 
     answered_count = int(
         db.execute(
@@ -546,6 +556,24 @@ def attempt_heartbeat(
         }
 
     result = manager.record_heartbeat(attempt, exam, db, student_id=student.id, sid=sid)
+    result["server_time"] = utc_now().isoformat()
+    return result
+
+
+@router.post("/api/student/attempts/{attempt_id}/violations")
+def report_attempt_violation(
+    attempt_id: int,
+    payload: ReportViolationRequest,
+    request: Request,
+    ctx: tuple[Student, str] = Depends(require_student),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Record a client-reported violation (e.g. focus lost). Auto-submits on the 3rd."""
+    student, sid = ctx
+    manager = _get_manager(request)
+    manager.touch_session(student.id, sid)
+    attempt, exam = _get_owned_attempt(db, attempt_id, student.id)
+    result = record_violation(attempt, exam, payload.kind, db, manager=manager)
     result["server_time"] = utc_now().isoformat()
     return result
 

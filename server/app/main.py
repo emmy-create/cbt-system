@@ -1,10 +1,12 @@
 """FastAPI application entrypoint for the CBT System."""
 
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 import time
 
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import sessionmaker
 import uvicorn
@@ -17,6 +19,7 @@ from server.app.routes_admin import router as admin_router
 from server.app.routes_admin_manage import router as admin_manage_router
 from server.app.routes_auth import LoginRateLimiter, router as auth_router
 from server.app.routes_branding import router as branding_router
+from server.app.routes_monitor import router as monitor_router
 from server.app.routes_student import router as student_router
 from server.app.routes_tutor import router as tutor_router
 
@@ -44,10 +47,33 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        stop_event = asyncio.Event()
+
+        async def _heartbeat_flush_loop() -> None:
+            interval = max(1.0, float(manager.flush_interval))
+            while not stop_event.is_set():
+                try:
+                    await asyncio.wait_for(stop_event.wait(), timeout=interval)
+                except asyncio.TimeoutError:
+                    try:
+                        await asyncio.to_thread(manager.flush_all, session_factory)
+                    except Exception:
+                        http_logger.exception("Batched heartbeat flush failed")
+
+        flush_task = asyncio.create_task(_heartbeat_flush_loop())
         try:
             yield
         finally:
-            manager.flush_all(session_factory)
+            stop_event.set()
+            flush_task.cancel()
+            try:
+                await flush_task
+            except asyncio.CancelledError:
+                pass
+            try:
+                manager.flush_all(session_factory)
+            except Exception:
+                http_logger.exception("Final heartbeat flush failed on shutdown")
             if owns_engine:
                 db_engine.dispose()
 
@@ -65,7 +91,23 @@ def create_app(
     application.state.session_factory = session_factory
     application.state.jwt_secret = jwt_secret
     application.state.login_rate_limiter = rate_limiter or LoginRateLimiter()
+    application.state.student_fail_rate_limiter = LoginRateLimiter(
+        max_attempts=10, window_seconds=60
+    )
     application.state.exam_manager = manager
+
+    @application.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception):
+        http_logger.exception(
+            "Unhandled error on %s %s: %s",
+            request.method,
+            request.url.path,
+            type(exc).__name__,
+        )
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "An unexpected server error occurred."},
+        )
 
     @application.middleware("http")
     async def log_requests(request: Request, call_next):
@@ -90,6 +132,7 @@ def create_app(
     application.include_router(admin_router)
     application.include_router(admin_manage_router)
     application.include_router(tutor_router)
+    application.include_router(monitor_router)
     application.include_router(student_router)
 
     if cfg.web_dir.exists():

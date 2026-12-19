@@ -5,12 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
+import logging
+import random
 import secrets
 from threading import Lock
 import time
 from typing import Any, Callable
 
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from server.app.models import (
@@ -20,15 +23,34 @@ from server.app.models import (
     ExamAttempt,
     InstitutionSettings,
     Question,
+    Violation,
     utc_now,
 )
 
 
+logger = logging.getLogger("cbt.engine")
+
 HEARTBEAT_INTERVAL_SECONDS = 5
 HEARTBEAT_TIMEOUT_SECONDS = 15.0
 FLUSH_INTERVAL_SECONDS = 10.0
+MAX_VIOLATIONS = 3
 FINAL_STATUSES = {"SUBMITTED", "AUTO_SUBMITTED"}
 DISPLAY_LABELS = ("A", "B", "C", "D")
+
+
+def commit_with_retry(db: Session, max_attempts: int = 8) -> None:
+    """Commit a SQLAlchemy session with short jittered retries on SQLite lock contention."""
+    for attempt in range(max_attempts):
+        try:
+            db.commit()
+            return
+        except OperationalError as exc:
+            db.rollback()
+            msg = str(exc).lower()
+            if ("locked" in msg or "busy" in msg) and attempt < max_attempts - 1:
+                time.sleep(0.02 * (2 ** min(attempt, 5)) + random.uniform(0.0, 0.03))
+                continue
+            raise
 
 
 def _as_utc(dt: datetime | None) -> datetime | None:
@@ -217,9 +239,51 @@ def finalize_attempt(
     attempt.submitted_at = utc_now()
     attempt.status = "AUTO_SUBMITTED" if auto_submitted else "SUBMITTED"
     attempt.remaining_seconds = 0 if auto_submitted else max(0, int(attempt.remaining_seconds))
-    db.commit()
+    commit_with_retry(db)
     db.refresh(attempt)
     return attempt
+
+
+def record_violation(
+    attempt: ExamAttempt,
+    exam: Exam,
+    kind: str,
+    db: Session,
+    manager: "ExamSessionManager | None" = None,
+) -> dict[str, Any]:
+    """Record a violation with timestamp and auto-submit on the 3rd violation."""
+    if attempt.status in FINAL_STATUSES:
+        return {
+            "attempt_id": attempt.id,
+            "violation_count": int(attempt.violation_count or 0),
+            "max_violations": MAX_VIOLATIONS,
+            "status": attempt.status,
+            "auto_submitted": attempt.status == "AUTO_SUBMITTED",
+        }
+
+    cleaned_kind = (kind or "FOCUS_LOST").strip().upper()[:64] or "FOCUS_LOST"
+    db.add(Violation(attempt_id=attempt.id, kind=cleaned_kind, at=utc_now()))
+    attempt.violation_count = int(attempt.violation_count or 0) + 1
+    commit_with_retry(db)
+    db.refresh(attempt)
+
+    auto_submitted = False
+    if attempt.violation_count >= MAX_VIOLATIONS:
+        if manager is not None:
+            manager.flush_attempt(attempt.id, db)
+            db.refresh(attempt)
+        finalize_attempt(attempt, exam, db, auto_submitted=True)
+        if manager is not None:
+            manager.clear_attempt(attempt.id)
+        auto_submitted = True
+
+    return {
+        "attempt_id": attempt.id,
+        "violation_count": int(attempt.violation_count),
+        "max_violations": MAX_VIOLATIONS,
+        "status": attempt.status,
+        "auto_submitted": auto_submitted,
+    }
 
 
 @dataclass
@@ -243,6 +307,8 @@ class AttemptRuntimeState:
     last_heartbeat_at: datetime | None
     last_flush_mono: float | None
     dirty: bool = False
+    manual_paused: bool = False
+    version: int = 0
 
 
 class ExamSessionManager:
@@ -309,6 +375,28 @@ class ExamSessionManager:
             if existing is not None and (sid is None or existing.sid == sid):
                 del self._sessions[student_id]
 
+    def is_student_online(self, student_id: int) -> bool:
+        """Return True if student has a live session within heartbeat_timeout."""
+        now = self.now_mono()
+        with self._lock:
+            existing = self._sessions.get(student_id)
+            if existing is None:
+                return False
+            return (now - existing.last_seen_mono) < self.heartbeat_timeout
+
+    def get_session_info(self, student_id: int) -> dict[str, Any] | None:
+        """Return session metadata if a student has a live session."""
+        now = self.now_mono()
+        with self._lock:
+            existing = self._sessions.get(student_id)
+            if existing is None:
+                return None
+            return {
+                "online": (now - existing.last_seen_mono) < self.heartbeat_timeout,
+                "ip_address": existing.ip_address,
+                "computer_name": existing.computer_name,
+            }
+
     def sync_attempt_start(self, attempt: ExamAttempt) -> None:
         """Initialize or resume in-memory tracking for an attempt without deducting downtime."""
         now = self.now_mono()
@@ -318,18 +406,46 @@ class ExamSessionManager:
                 self._attempts[attempt.id] = AttemptRuntimeState(
                     attempt_id=attempt.id,
                     remaining_seconds=float(attempt.remaining_seconds),
-                    status="IN_PROGRESS",
+                    status="PAUSED" if attempt.status == "PAUSED" else "IN_PROGRESS",
                     last_heartbeat_mono=now,
                     last_heartbeat_at=utc_now(),
                     last_flush_mono=now,
                     dirty=False,
+                    manual_paused=False,
+                    version=1,
                 )
             else:
                 # Resuming: never deduct time accumulated while paused or offline.
-                state.status = "IN_PROGRESS"
+                if not state.manual_paused:
+                    state.status = "IN_PROGRESS"
                 state.last_heartbeat_mono = now
                 state.last_heartbeat_at = utc_now()
                 state.dirty = True
+                state.version += 1
+
+    def get_live_state(self, attempt: ExamAttempt) -> tuple[int, str, bool]:
+        """Read-only snapshot: (remaining_seconds, effective_status, is_online)."""
+        if attempt.status in FINAL_STATUSES:
+            return max(0, int(attempt.remaining_seconds)), attempt.status, False
+
+        now = self.now_mono()
+        with self._lock:
+            session = self._sessions.get(attempt.student_id)
+            online = session is not None and (now - session.last_seen_mono) < self.heartbeat_timeout
+            state = self._attempts.get(attempt.id)
+            if state is None:
+                return max(0, int(attempt.remaining_seconds)), attempt.status, online
+
+            if state.manual_paused or state.status == "PAUSED":
+                return max(0, int(round(state.remaining_seconds))), "PAUSED", online
+
+            if state.status == "IN_PROGRESS" and state.last_heartbeat_mono is not None:
+                elapsed = max(0.0, now - state.last_heartbeat_mono)
+                if elapsed >= self.heartbeat_timeout:
+                    return max(0, int(round(state.remaining_seconds))), "PAUSED", online
+                return max(0, int(round(state.remaining_seconds - elapsed))), "IN_PROGRESS", online
+
+            return max(0, int(round(state.remaining_seconds))), state.status, online
 
     def get_attempt_remaining(self, attempt: ExamAttempt, db: Session) -> tuple[int, str]:
         """Return authoritative (remaining_seconds, status), pausing if heartbeats stopped."""
@@ -374,7 +490,7 @@ class ExamSessionManager:
         student_id: int,
         sid: str,
     ) -> dict[str, Any]:
-        """Process a 5-second client heartbeat in memory; flush to DB every ~10 seconds."""
+        """Process a 5-second client heartbeat purely in memory (batched DB flush every ~10s)."""
         if attempt.status in FINAL_STATUSES:
             return {
                 "status": attempt.status,
@@ -385,7 +501,6 @@ class ExamSessionManager:
 
         now = self.now_mono()
         utc_ts = utc_now()
-        should_flush = False
         auto_submit = False
 
         with self._lock:
@@ -401,35 +516,35 @@ class ExamSessionManager:
                     status="IN_PROGRESS",
                     last_heartbeat_mono=now,
                     last_heartbeat_at=utc_ts,
-                    last_flush_mono=None,
+                    last_flush_mono=now,
                     dirty=True,
+                    manual_paused=False,
+                    version=1,
                 )
                 self._attempts[attempt.id] = state
-                should_flush = True
+            elif state.manual_paused:
+                # Tutor paused this student: keep session alive, freeze clock, keep PAUSED.
+                state.status = "PAUSED"
+                state.last_heartbeat_mono = now
+                state.last_heartbeat_at = utc_ts
+                state.dirty = True
+                state.version += 1
             else:
                 if state.status == "IN_PROGRESS" and state.last_heartbeat_mono is not None:
                     elapsed = max(0.0, now - state.last_heartbeat_mono)
                     if elapsed < self.heartbeat_timeout:
                         state.remaining_seconds = max(0.0, state.remaining_seconds - elapsed)
-                    else:
-                        # Silence exceeded timeout: downtime does not consume exam time.
-                        should_flush = True
-                elif state.status == "PAUSED":
-                    should_flush = True
+                    # Else silence exceeded timeout: downtime does not consume exam time.
 
                 state.status = "IN_PROGRESS"
                 state.last_heartbeat_mono = now
                 state.last_heartbeat_at = utc_ts
                 state.dirty = True
+                state.version += 1
 
                 if state.remaining_seconds <= 0:
                     state.remaining_seconds = 0.0
                     auto_submit = True
-                elif (
-                    state.last_flush_mono is None
-                    or (now - state.last_flush_mono) >= self.flush_interval
-                ):
-                    should_flush = True
 
             rem_out = max(0, int(round(state.remaining_seconds)))
             status_out = state.status
@@ -446,26 +561,121 @@ class ExamSessionManager:
                 "flushed": True,
             }
 
-        flushed = False
-        if should_flush:
-            flushed = self.flush_attempt(attempt.id, db)
-
         return {
             "status": status_out,
             "remaining_seconds": rem_out,
             "auto_submitted": False,
-            "flushed": flushed,
+            "flushed": False,
         }
 
     def pause_attempt(self, attempt_id: int, db: Session | None = None) -> None:
-        """Pause an attempt in memory and optionally flush immediately to DB."""
+        """Pause an attempt in memory (e.g. student logout) and optionally flush immediately to DB."""
         with self._lock:
             state = self._attempts.get(attempt_id)
             if state is not None and state.status == "IN_PROGRESS":
                 state.status = "PAUSED"
                 state.dirty = True
+                state.version += 1
         if db is not None:
             self.flush_attempt(attempt_id, db)
+
+    def tutor_pause_attempt(self, attempt_id: int, db: Session) -> int:
+        """Tutor-initiated pause: freezes clock even if heartbeats continue."""
+        now = self.now_mono()
+        attempt = db.get(ExamAttempt, attempt_id)
+        if attempt is None or attempt.status in FINAL_STATUSES:
+            return 0 if attempt is None else max(0, int(attempt.remaining_seconds))
+
+        with self._lock:
+            state = self._attempts.get(attempt_id)
+            if state is None:
+                rem_val = float(attempt.remaining_seconds)
+                state = AttemptRuntimeState(
+                    attempt_id=attempt_id,
+                    remaining_seconds=rem_val,
+                    status="PAUSED",
+                    last_heartbeat_mono=now,
+                    last_heartbeat_at=attempt.last_heartbeat_at or utc_now(),
+                    last_flush_mono=now,
+                    dirty=False,
+                    manual_paused=True,
+                    version=1,
+                )
+                self._attempts[attempt_id] = state
+            else:
+                if state.status == "IN_PROGRESS" and not state.manual_paused and state.last_heartbeat_mono is not None:
+                    elapsed = max(0.0, now - state.last_heartbeat_mono)
+                    if elapsed < self.heartbeat_timeout:
+                        state.remaining_seconds = max(0.0, state.remaining_seconds - elapsed)
+                state.status = "PAUSED"
+                state.manual_paused = True
+                state.last_heartbeat_mono = now
+                state.dirty = False
+                state.version += 1
+            rem_int = max(0, int(round(state.remaining_seconds)))
+
+        attempt.remaining_seconds = rem_int
+        attempt.status = "PAUSED"
+        commit_with_retry(db)
+        return rem_int
+
+    def tutor_resume_attempt(self, attempt_id: int, db: Session) -> int:
+        """Tutor-initiated resume: clears manual pause and restarts the clock."""
+        now = self.now_mono()
+        attempt = db.get(ExamAttempt, attempt_id)
+        if attempt is None or attempt.status in FINAL_STATUSES:
+            return 0 if attempt is None else max(0, int(attempt.remaining_seconds))
+
+        with self._lock:
+            state = self._attempts.get(attempt_id)
+            if state is None:
+                rem_val = float(attempt.remaining_seconds)
+                state = AttemptRuntimeState(
+                    attempt_id=attempt_id,
+                    remaining_seconds=rem_val,
+                    status="IN_PROGRESS",
+                    last_heartbeat_mono=now,
+                    last_heartbeat_at=utc_now(),
+                    last_flush_mono=now,
+                    dirty=False,
+                    manual_paused=False,
+                    version=1,
+                )
+                self._attempts[attempt_id] = state
+            else:
+                state.status = "IN_PROGRESS"
+                state.manual_paused = False
+                state.last_heartbeat_mono = now
+                state.last_heartbeat_at = utc_now()
+                state.dirty = False
+                state.version += 1
+            rem_int = max(0, int(round(state.remaining_seconds)))
+
+        attempt.remaining_seconds = rem_int
+        attempt.status = "IN_PROGRESS"
+        commit_with_retry(db)
+        return rem_int
+
+    def extend_attempt_time(self, attempt_id: int, minutes: int, db: Session) -> int:
+        """Add extra minutes to an active or paused attempt in both memory and DB."""
+        add_seconds = int(minutes) * 60
+        attempt = db.get(ExamAttempt, attempt_id)
+        if attempt is None or attempt.status in FINAL_STATUSES:
+            return 0 if attempt is None else max(0, int(attempt.remaining_seconds))
+
+        with self._lock:
+            state = self._attempts.get(attempt_id)
+            if state is not None:
+                state.remaining_seconds = max(0.0, state.remaining_seconds + add_seconds)
+                state.version += 1
+                state.dirty = False
+                new_rem = max(0, int(round(state.remaining_seconds)))
+            else:
+                new_rem = max(0, int(attempt.remaining_seconds) + add_seconds)
+
+        attempt.remaining_seconds = new_rem
+        commit_with_retry(db)
+        return new_rem
 
     def flush_attempt(self, attempt_id: int, db: Session) -> bool:
         """Persist one attempt's buffered heartbeat/timer state to the database."""
@@ -477,6 +687,7 @@ class ExamSessionManager:
             rem = max(0, int(round(state.remaining_seconds)))
             status_val = state.status
             hb_at = state.last_heartbeat_at
+            snap_version = state.version
 
         attempt = db.get(ExamAttempt, attempt_id)
         if attempt is None or attempt.status in FINAL_STATUSES:
@@ -486,13 +697,14 @@ class ExamSessionManager:
         attempt.remaining_seconds = rem
         attempt.status = status_val
         attempt.last_heartbeat_at = hb_at
-        db.commit()
+        commit_with_retry(db)
 
         with self._lock:
             state = self._attempts.get(attempt_id)
             if state is not None:
                 state.last_flush_mono = now
-                state.dirty = False
+                if state.version == snap_version:
+                    state.dirty = False
         return True
 
     def clear_attempt(self, attempt_id: int) -> None:
@@ -501,14 +713,53 @@ class ExamSessionManager:
             self._attempts.pop(attempt_id, None)
 
     def flush_all(self, session_factory: sessionmaker[Session]) -> int:
-        """Flush all dirty in-memory attempt states to the database."""
+        """Batch-flush all dirty in-memory attempt states in one DB transaction."""
+        now = self.now_mono()
         with self._lock:
-            dirty_ids = [aid for aid, st in self._attempts.items() if st.dirty]
-        if not dirty_ids:
+            snapshots = [
+                (
+                    st.attempt_id,
+                    max(0, int(round(st.remaining_seconds))),
+                    st.status,
+                    st.last_heartbeat_at,
+                    st.version,
+                )
+                for st in self._attempts.values()
+                if st.dirty
+            ]
+        if not snapshots:
             return 0
-        flushed = 0
+
+        attempt_ids = [s[0] for s in snapshots]
+        flushed_versions: dict[int, int] = {}
+        stale_ids: list[int] = []
+
         with session_factory() as db:
-            for aid in dirty_ids:
-                if self.flush_attempt(aid, db):
-                    flushed += 1
-        return flushed
+            rows = list(
+                db.execute(
+                    select(ExamAttempt).where(ExamAttempt.id.in_(attempt_ids))
+                ).scalars().all()
+            )
+            by_id = {row.id: row for row in rows}
+            for aid, rem, status_val, hb_at, snap_ver in snapshots:
+                attempt = by_id.get(aid)
+                if attempt is None or attempt.status in FINAL_STATUSES:
+                    stale_ids.append(aid)
+                    continue
+                attempt.remaining_seconds = rem
+                attempt.status = status_val
+                attempt.last_heartbeat_at = hb_at
+                flushed_versions[aid] = snap_ver
+            commit_with_retry(db)
+
+        with self._lock:
+            for aid in stale_ids:
+                self._attempts.pop(aid, None)
+            for aid, snap_ver in flushed_versions.items():
+                st = self._attempts.get(aid)
+                if st is not None:
+                    st.last_flush_mono = now
+                    if st.version == snap_ver:
+                        st.dirty = False
+
+        return len(flushed_versions)
