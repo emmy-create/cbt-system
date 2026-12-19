@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from server.app.audit import record_audit
+from server.app.licensing import ensure_licence_allows_write, ensure_student_limit
 from server.app.deps import get_client_ip, get_db
 from server.app.exam_engine import commit_with_retry, normalize_matric
 from server.app.models import (
@@ -154,6 +155,7 @@ def register_student(
         )
 
     course, semester, academic_session = _get_open_course_or_403(db, payload.course_id)
+    ensure_licence_allows_write(request, "register a new student")
 
     normalized_matric = normalize_matric(payload.matric_number)
     if not normalized_matric:
@@ -193,6 +195,7 @@ def register_student(
                 detail="Already registered",
             )
     else:
+        ensure_student_limit(request, db, adding=1)
         student = Student(
             matric_number=normalized_matric,
             surname=surname,

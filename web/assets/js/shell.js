@@ -126,6 +126,7 @@ export async function initAdminShell({ active, title, subtitle = "" }) {
         </header>
 
         <main class="app-content">
+          <div id="licence-banner-slot"></div>
           <div id="password-prompt-slot"></div>
           <div id="page-content">${pageContent}</div>
         </main>
@@ -172,7 +173,39 @@ export async function initAdminShell({ active, title, subtitle = "" }) {
   }
 
   const initialDashboard = await refreshSidebarCounts();
+  await renderAdminLicenceBanner(active);
   return { user, branding, initialDashboard };
+}
+
+export async function renderAdminLicenceBanner(active = "") {
+  const slot = document.getElementById("licence-banner-slot");
+  if (!slot) return null;
+  try {
+    const lic = await apiRequest("/api/licence/status");
+    const shouldShow = !lic.allows_writes || lic.warn_expiring;
+    if (!shouldShow) {
+      slot.innerHTML = "";
+      return lic;
+    }
+    const kind = lic.allows_writes ? "alert--warning" : "alert--error";
+    const heading = lic.allows_writes ? "Licence expiring soon:" : `Licence ${escapeHtml(lic.status_label)}:`;
+    const actionLink =
+      active === "settings"
+        ? ""
+        : `<div class="alert__actions"><a href="/admin/settings.html#licence" class="btn btn--primary btn--sm">Manage Licence</a></div>`;
+    slot.innerHTML = `
+      <div class="alert ${kind}" id="licence-banner" role="alert">
+        <div>
+          <strong>${heading}</strong> ${escapeHtml(lic.message)}
+        </div>
+        ${actionLink}
+      </div>
+    `;
+    return lic;
+  } catch (_err) {
+    slot.innerHTML = "";
+    return null;
+  }
 }
 
 export function updateSidebarLogo(branding) {

@@ -3,7 +3,7 @@
 import { apiRequest } from "./api.js";
 import { setStoredUser } from "./auth.js";
 import { applyBrandingTokens, brandLogoUrl, getLogoInitials } from "./branding.js";
-import { initAdminShell, updateSidebarLogo } from "./shell.js";
+import { initAdminShell, renderAdminLicenceBanner, updateSidebarLogo } from "./shell.js";
 import { escapeHtml, ICONS, setAlert, showToast } from "./ui.js";
 
 function renderLogoPreview(branding) {
@@ -39,6 +39,11 @@ async function init() {
   document.getElementById("icon-lock").innerHTML = ICONS.lock;
   document.getElementById("icon-palette").innerHTML = ICONS.palette;
   document.getElementById("icon-cloud").innerHTML = ICONS.cloud;
+  const licIcon = document.getElementById("icon-licence");
+  if (licIcon) licIcon.innerHTML = ICONS.shield || ICONS.lock;
+
+  await loadLicencePanel();
+  bindLicenceEvents();
 
   // Fill branding form
   const nameInput = document.getElementById("brand-name-input");
@@ -136,6 +141,121 @@ async function init() {
       btn.disabled = false;
     }
   });
+}
+
+function renderLicencePanel(lic) {
+  const badgeSlot = document.getElementById("licence-status-badge");
+  const alertEl = document.getElementById("licence-alert");
+  if (!badgeSlot) return;
+
+  let badgeClass = "badge--neutral";
+  if (lic.status === "VALID") badgeClass = "badge--success";
+  else if (lic.status === "EXPIRING_SOON") badgeClass = "badge--warning";
+  else badgeClass = "badge--danger";
+
+  badgeSlot.innerHTML = `<span class="badge ${badgeClass}">${escapeHtml(lic.status_label || lic.status)}</span>`;
+
+  document.getElementById("lic-customer").textContent = lic.customer_name || "—";
+  document.getElementById("lic-edition").textContent = lic.edition || "—";
+  if (lic.expiry_date) {
+    const suffix =
+      typeof lic.days_remaining === "number"
+        ? lic.days_remaining >= 0
+          ? ` (${lic.days_remaining} day${lic.days_remaining === 1 ? "" : "s"} left)`
+          : ` (expired ${Math.abs(lic.days_remaining)} day${Math.abs(lic.days_remaining) === 1 ? "" : "s"} ago)`
+        : "";
+    document.getElementById("lic-expiry").textContent = `${lic.expiry_date}${suffix}`;
+  } else {
+    document.getElementById("lic-expiry").textContent = lic.is_dev_licence ? "No expiry (dev mode)" : "—";
+  }
+
+  const maxT = lic.max_tutors != null ? lic.max_tutors : "Unlimited";
+  const maxS = lic.max_students != null ? lic.max_students : "Unlimited";
+  document.getElementById("lic-limits").textContent = `Tutors: ${maxT} · Students: ${maxS}`;
+  document.getElementById("lic-features").textContent =
+    Array.isArray(lic.features) && lic.features.length > 0 ? lic.features.join(", ") : "—";
+  document.getElementById("lic-machine-id").value = lic.machine_id || "";
+
+  if (!lic.allows_writes) {
+    setAlert(alertEl, lic.message, "error");
+  } else if (lic.warn_expiring) {
+    setAlert(alertEl, lic.message, "warning");
+  } else if (lic.is_dev_licence) {
+    setAlert(alertEl, lic.message, "info");
+  } else {
+    setAlert(alertEl, "");
+  }
+}
+
+async function loadLicencePanel() {
+  try {
+    const lic = await apiRequest("/api/licence/status");
+    renderLicencePanel(lic);
+  } catch (err) {
+    setAlert(document.getElementById("licence-alert"), err.message, "error");
+  }
+}
+
+function bindLicenceEvents() {
+  const copyBtn = document.getElementById("btn-copy-machine-id");
+  const machineInput = document.getElementById("lic-machine-id");
+  if (copyBtn && machineInput) {
+    copyBtn.addEventListener("click", async () => {
+      const value = machineInput.value.trim();
+      if (!value) return;
+      try {
+        await navigator.clipboard.writeText(value);
+        showToast("Machine ID copied.", "success");
+      } catch (_err) {
+        machineInput.select();
+        document.execCommand("copy");
+        showToast("Machine ID copied.", "success");
+      }
+    });
+  }
+
+  const form = document.getElementById("form-upload-licence");
+  if (form) {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const alertEl = document.getElementById("licence-alert");
+      const fileInput = document.getElementById("lic-file-input");
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        setAlert(alertEl, "Please choose a .lic or .json licence file.", "error");
+        return;
+      }
+      const lowerName = file.name.toLowerCase();
+      if (!lowerName.endsWith(".lic") && !lowerName.endsWith(".json")) {
+        setAlert(alertEl, "Only .lic or .json licence files are allowed.", "error");
+        return;
+      }
+      if (file.size > 64 * 1024) {
+        setAlert(alertEl, "Licence file is too large (maximum 64 KB).", "error");
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("file", file);
+      const btn = document.getElementById("btn-upload-licence");
+      btn.disabled = true;
+      try {
+        const updated = await apiRequest("/api/licence/upload", {
+          method: "POST",
+          body: fd,
+        });
+        fileInput.value = "";
+        renderLicencePanel(updated);
+        await renderAdminLicenceBanner("settings");
+        setAlert(alertEl, "Licence uploaded and activated.", "success");
+        showToast("Licence activated.", "success");
+      } catch (err) {
+        setAlert(alertEl, err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
 }
 
 init();

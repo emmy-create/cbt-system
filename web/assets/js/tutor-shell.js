@@ -165,6 +165,7 @@ export async function initTutorShell({ active, title, subtitle = "" }) {
 
         <main class="app-content">
           <div id="additional-role-slot"></div>
+          <div id="licence-banner-slot"></div>
           <div id="password-prompt-slot"></div>
           <div id="page-content">${pageContent}</div>
         </main>
@@ -209,6 +210,22 @@ export async function initTutorShell({ active, title, subtitle = "" }) {
         showToast(err.message, "error");
       }
     });
+  }
+
+  try {
+    const lic = await apiRequest("/api/licence/status");
+    const slot = document.getElementById("licence-banner-slot");
+    if (slot && !lic.allows_writes) {
+      slot.innerHTML = `
+        <div class="alert alert--error" id="licence-banner" role="alert">
+          <div>
+            <strong>Licence ${escapeHtml(lic.status_label)}:</strong> ${escapeHtml(lic.message)}
+          </div>
+        </div>
+      `;
+    }
+  } catch (_err) {
+    // Non-fatal: keep tutor shell usable.
   }
 
   return { user, branding, accountId };

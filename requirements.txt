@@ -6,5 +6,6 @@ argon2-cffi
 PyJWT
 python-multipart
 openpyxl
+cryptography
 pytest
 httpx

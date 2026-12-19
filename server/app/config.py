@@ -46,6 +46,11 @@ class Settings:
     discovery_port: int = DEFAULT_DISCOVERY_PORT
     mdns_name: str = DEFAULT_MDNS_NAME
     backups_dir_override: Path | None = None
+    licence_path_override: Path | None = None
+
+    @property
+    def licence_path(self) -> Path:
+        return self.licence_path_override or (self.data_dir / "licence.lic")
 
     @property
     def backups_dir(self) -> Path:
@@ -135,6 +140,8 @@ def get_settings() -> Settings:
     mdns_name = os.getenv("CBT_MDNS_NAME", DEFAULT_MDNS_NAME).strip() or DEFAULT_MDNS_NAME
     env_backups_dir = os.getenv("CBT_BACKUPS_DIR", "").strip()
     backups_dir_override = Path(env_backups_dir) if env_backups_dir else None
+    env_licence_path = os.getenv("CBT_LICENCE_PATH", "").strip()
+    licence_path_override = Path(env_licence_path) if env_licence_path else None
 
     return Settings(
         host=host,
@@ -150,4 +157,5 @@ def get_settings() -> Settings:
         discovery_port=discovery_port,
         mdns_name=mdns_name,
         backups_dir_override=backups_dir_override,
+        licence_path_override=licence_path_override,
     )

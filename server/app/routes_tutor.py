@@ -26,6 +26,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from server.app.audit import record_audit
+from server.app.licensing import ensure_licence_allows_write, ensure_student_limit
 from server.app.deps import get_client_ip, get_db, require_tutor
 from server.app.models import (
     AcademicSession,
@@ -579,6 +580,7 @@ def create_course(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Create a course within an assigned semester."""
+    ensure_licence_allows_write(request, "create a new course")
     effective_account, is_additional_role = _resolve_tutor_account(db, current_user, account_id)
     _ensure_assigned_semester(db, effective_account.id, payload.semester_id)
 
@@ -833,6 +835,7 @@ def create_exam(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Create a new exam under a tutor-owned course."""
+    ensure_licence_allows_write(request, "create a new exam")
     effective_account, is_additional_role = _resolve_tutor_account(db, current_user, account_id)
     course = _get_owned_course(db, payload.course_id, effective_account)
 
@@ -1660,6 +1663,7 @@ async def upload_students_excel(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Upload students to a course from Excel with optional duplicate-matric skipping."""
+    ensure_licence_allows_write(request, "upload students")
     effective_account, is_additional_role = _resolve_tutor_account(db, current_user, account_id)
     course = _get_owned_course(db, course_id, effective_account)
 
@@ -1742,6 +1746,7 @@ async def upload_students_excel(
 
         student = db.scalar(select(Student).where(Student.matric_number == matric))
         if student is None:
+            ensure_student_limit(request, db, adding=1)
             student = Student(
                 matric_number=matric,
                 surname=surname,
