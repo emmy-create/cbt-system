@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Questions | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="questions-alert" class="alert hidden" role="alert"></div>
+
+    <section class="panel mb-4">
+      <div class="panel__header">
+        <div>
+          <h2 class="panel__title" id="questions-exam-title">Questions</h2>
+          <p class="text-muted" id="questions-totals" style="margin: 2px 0 0; font-size: 0.88rem;">0 questions &bull; 0 marks total</p>
+        </div>
+        <div class="panel__actions">
+          <a href="/tutor/exams.html" class="btn btn--outline btn--sm" id="btn-back-exams">&larr; Back to Exams</a>
+          <button type="button" class="btn btn--outline btn--sm" id="btn-refresh-questions">Refresh</button>
+          <button type="button" class="btn btn--outline btn--sm" id="btn-download-q-template">Download Template</button>
+          <button type="button" class="btn btn--outline btn--sm" id="btn-upload-excel">Upload Excel</button>
+          <button type="button" class="btn btn--outline btn--sm" id="btn-upload-txt">Upload TXT</button>
+          <button type="button" class="btn btn--outline btn--sm" id="btn-bulk-create">Bulk Create</button>
+          <button type="button" class="btn btn--primary btn--sm" id="btn-add-question">+ Add Question</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="questions-list" class="question-list">
+      <div class="empty-state">Loading questions...</div>
+    </div>
+  </div>
+
+  <script type="module" src="/assets/js/tutor-questions.js"></script>
+</body>
+</html>

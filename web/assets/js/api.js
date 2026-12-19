@@ -104,3 +104,51 @@ export async function apiRequest(path, options = {}) {
 
   return payload;
 }
+
+export async function apiDownload(path, fallbackFilename = "download.xlsx") {
+  const headers = {};
+  const token = getToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response;
+  try {
+    response = await fetch(path, { method: "GET", headers });
+  } catch (_err) {
+    throw new ApiError("Cannot reach the server. Check your connection and try again.", 0);
+  }
+
+  if (!response.ok) {
+    let payload = null;
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      try {
+        payload = await response.json();
+      } catch (_err) {
+        payload = null;
+      }
+    }
+    if (response.status === 401) {
+      setToken("");
+      localStorage.removeItem("cbt_user");
+      window.location.href = "/auth/login.html";
+    }
+    throw new ApiError(extractErrorMessage(payload, response.status), response.status, payload);
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get("content-disposition") || "";
+  const match = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+  const filename = match ? decodeURIComponent(match[1].trim()) : fallbackFilename;
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return filename;
+}

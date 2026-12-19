@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exams | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="exams-alert" class="alert hidden" role="alert"></div>
+
+    <div class="semester-bar">
+      <div class="semester-bar__field">
+        <label class="field__label" for="exams-course-select">Course</label>
+        <select class="select" id="exams-course-select">
+          <option value="">Loading courses...</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn--outline btn--sm" id="btn-refresh-exams">Refresh</button>
+        <button type="button" class="btn btn--primary btn--sm" id="btn-new-exam">+ New Exam</button>
+      </div>
+    </div>
+
+    <div id="exams-grid" class="exam-grid">
+      <div class="empty-state">Select a course to view its exams.</div>
+    </div>
+  </div>
+
+  <script type="module" src="/assets/js/tutor-exams.js"></script>
+</body>
+</html>

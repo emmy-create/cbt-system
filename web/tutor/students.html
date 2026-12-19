@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Students | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="students-alert" class="alert hidden" role="alert"></div>
+
+    <div class="semester-bar">
+      <div class="semester-bar__field">
+        <label class="field__label" for="students-course-select">Course</label>
+        <select class="select" id="students-course-select">
+          <option value="">Loading courses...</option>
+        </select>
+      </div>
+      <div class="semester-bar__field">
+        <label class="field__label" for="students-search">Search</label>
+        <input class="input" id="students-search" type="search" placeholder="Matric, name, or department">
+      </div>
+      <div class="semester-bar__field" style="max-width: 150px;">
+        <label class="field__label" for="students-level-filter">Level</label>
+        <select class="select" id="students-level-filter">
+          <option value="">All Levels</option>
+          <option value="100">100</option>
+          <option value="200">200</option>
+          <option value="300">300</option>
+          <option value="400">400</option>
+          <option value="500">500</option>
+        </select>
+      </div>
+      <label class="toggle-row" style="margin-bottom: 8px;">
+        <input type="checkbox" id="toggle-registration-open">
+        Registration open
+      </label>
+    </div>
+
+    <section class="panel">
+      <div class="panel__header">
+        <div>
+          <h2 class="panel__title">
+            Enrolled Students
+            <span class="panel__count" id="students-total-count">(0)</span>
+          </h2>
+          <div class="level-counters" id="students-level-counters"></div>
+        </div>
+        <div class="panel__actions">
+          <button type="button" class="btn btn--outline btn--sm" id="btn-download-students-template">Download Template</button>
+          <button type="button" class="btn btn--primary btn--sm" id="btn-upload-students">Upload Excel</button>
+          <button type="button" class="btn btn--danger btn--sm" id="btn-delete-selected" disabled>Delete selected (0)</button>
+          <button type="button" class="btn btn--danger btn--sm" id="btn-delete-all">Delete all students in this course</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:36px;"><input type="checkbox" id="select-all-students" aria-label="Select all students"></th>
+              <th>#</th>
+              <th>Matric Number</th>
+              <th>Full Name</th>
+              <th>Department</th>
+              <th>Level</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="students-body">
+            <tr><td colspan="7" class="empty-state">Select a course to view enrolled students.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/tutor-students.js"></script>
+</body>
+</html>

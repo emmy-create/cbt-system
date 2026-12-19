@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="profile-alert" class="alert hidden" role="alert"></div>
+
+    <section class="panel" style="max-width: 640px;">
+      <div class="panel__header">
+        <h2 class="panel__title">My Profile</h2>
+      </div>
+      <div class="panel__body">
+        <form id="form-profile">
+          <div class="field">
+            <label class="field__label" for="prof-full-name">Full Name</label>
+            <input class="input" id="prof-full-name" type="text" required>
+          </div>
+          <div class="field">
+            <label class="field__label" for="prof-email">Email</label>
+            <input class="input" id="prof-email" type="email" placeholder="example@nh.com" required>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label class="field__label" for="prof-department">Department</label>
+              <input class="input" id="prof-department" type="text" placeholder="e.g. Computer Science">
+            </div>
+            <div class="field">
+              <label class="field__label" for="prof-phone">Phone</label>
+              <input class="input" id="prof-phone" type="text" placeholder="e.g. 000-0000-0000">
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="prof-role">Role</label>
+            <input class="input" id="prof-role" type="text" disabled>
+          </div>
+          <button type="submit" class="btn btn--primary" id="btn-save-profile">Save Profile</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/tutor-profile.js"></script>
+</body>
+</html>

@@ -88,11 +88,11 @@ formStaff.addEventListener("submit", async (event) => {
       window.location.href = "/admin/dashboard.html";
       return;
     }
-    setAlert(
-      alertEl,
-      "Signed in as Tutor. The Tutor portal pages are coming in Phase 3.",
-      "info"
-    );
+    if (result.role === "TUTOR") {
+      window.location.href = "/tutor/dashboard.html";
+      return;
+    }
+    setAlert(alertEl, "Unsupported account role.", "error");
   } catch (err) {
     setAlert(alertEl, err.message, "error");
   } finally {
@@ -117,11 +117,13 @@ async function init() {
   }
 
   const existing = getStoredUser();
-  if (existing && existing.role === "ADMIN" && localStorage.getItem("cbt_access_token")) {
+  if (existing && (existing.role === "ADMIN" || existing.role === "TUTOR") && localStorage.getItem("cbt_access_token")) {
     try {
       const me = await apiRequest("/api/auth/me", { redirectOn401: false });
       if (me && me.role === "ADMIN") {
         window.location.href = "/admin/dashboard.html";
+      } else if (me && me.role === "TUTOR") {
+        window.location.href = "/tutor/dashboard.html";
       }
     } catch (_err) {
       setToken("");
