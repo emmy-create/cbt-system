@@ -10,6 +10,7 @@ logs/
 .env
 dist/
 build/
+client/dist/
 client/out/
 client/release/
 *.pem

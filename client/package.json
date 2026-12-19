@@ -1,15 +1,52 @@
 {
   "name": "cbt-client",
   "version": "0.1.0",
-  "description": "Electron client for the NEW HORIZONS CBT System (Phase 6B lockdown).",
+  "productName": "CBT Exam Client",
+  "description": "Electron client for the NEW HORIZONS CBT System (Phase 6D silent Windows installer).",
   "main": "src/main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
     "start:dev": "node -e \"process.env.CBT_CLIENT_DEV='1'; require('child_process').spawn(require('electron'), ['.'], {stdio:'inherit', env:process.env})\"",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "build:installer": "electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "^35.0.0"
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.newhorizons.cbtclient",
+    "productName": "CBT Exam Client",
+    "directories": {
+      "output": "dist",
+      "buildResources": "installer"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "CBT-Client-Setup.exe",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CBT Exam Client",
+      "deleteAppDataOnUninstall": true,
+      "include": "installer/installer.nsh"
+    }
   }
 }

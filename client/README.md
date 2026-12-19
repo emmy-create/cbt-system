@@ -1,9 +1,9 @@
-# CBT Electron Client (Phase 6C)
+# CBT Electron Client (Phase 6D)
 
 Windows desktop client for the NEW HORIZONS CBT System.
-In Phase 6C, the client adds the bottom-right network button, offline one-time HMAC release codes (`NETWORK` for 3-minute Windows network settings unlock, `EXIT` for hidden instructor exit), and the Network Assist screens in the Tutor and Admin portals.
+Includes LAN server auto-discovery (Phase 6A), full-screen kiosk lockdown (Phase 6B), bottom-right network button with offline one-time HMAC release codes and hidden instructor exit (Phase 6C), and a silent Windows NSIS installer via `electron-builder` (Phase 6D).
 
-The silent Windows installer is deferred to Phase 6D.
+> **Note on code signing:** The installer is currently **unsigned** (no code-signing certificate is configured yet). On interactive runs, Windows SmartScreen or antivirus software may show an "Unknown publisher" warning; silent administrator/GPO deployments suppress the installer UI.
 
 ## Requirements
 - Windows 10/11
@@ -46,6 +46,63 @@ On startup, the client shows `"Looking for the exam server..."` and tries in thi
 - Only `serverId` and `lastAddress` in `settings.json`.
 - The signed client token is held strictly in memory.
 - Exam pages run in an in-memory Electron session partition (`cbt-exam-session`); no exam answers or exam data are saved to disk.
+
+## Build the Windows Installer (Phase 6D)
+Run on a Windows PC with Node.js LTS installed and internet access (needed only once to download `electron` and `electron-builder` from the official npm registry):
+
+**Where to type it:** Windows **Command Prompt** (`cmd.exe`) or **PowerShell**:
+```bat
+cd /d c:\CBT-System\client
+build-installer.bat
+```
+(In PowerShell: `cd c:\CBT-System\client; .\build-installer.bat`)
+
+This runs `npm install`, builds the NSIS installer with `electron-builder`, and prints the finished installer path:
+```
+c:\CBT-System\client\dist\CBT-Client-Setup.exe
+```
+The output folder `client/dist/` is in `.gitignore`; do **not** commit the built `.exe`.
+
+Target PCs do **not** need Node.js installed.
+
+### Branding name for shortcuts
+The default `productName` and shortcut name (Desktop + Start Menu) is `CBT Exam Client`. To change it for an institution, update `productName` and `build.nsis.shortcutName` in `client/package.json` before running `build-installer.bat`.
+
+## Silent Install & Mass Deployment
+Copy `CBT-Client-Setup.exe` to a network share or each lab PC.
+
+**Where to type it:** **Administrator Command Prompt** (`cmd.exe` — right-click Command Prompt → *Run as administrator*), or run via your school's deployment tool (GPO, Intune, PDQ Deploy, SCCM).
+
+- **Standard silent install** (no windows, no questions, per-machine into `C:\Program Files\CBT Exam Client`, Desktop + Start Menu shortcuts, auto-start **off**):
+  ```bat
+  CBT-Client-Setup.exe /S
+  ```
+- **Silent install with Start at Windows login enabled** (writes `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`):
+  ```bat
+  CBT-Client-Setup.exe /S /AUTOSTART
+  ```
+- In **interactive** (non-silent) mode, double-clicking `CBT-Client-Setup.exe` shows an **unchecked-by-default** checkbox to start the client automatically at Windows login.
+
+Note: In silent mode (`/S`), the installer **never** asks for an installation folder and installs directly to `Program Files`.
+
+## Uninstall
+**Where to type it:** **Administrator Command Prompt** (`cmd.exe`).
+
+- **Silent uninstall** (removes Program Files app, shortcuts, startup registry entry, and `%APPDATA%\cbt-client` settings):
+  ```bat
+  "C:\Program Files\CBT Exam Client\Uninstall CBT Exam Client.exe" /S
+  ```
+- **Interactive uninstall:** Open **Settings → Apps → Installed apps**, search for `CBT Exam Client`, and click **Uninstall**.
+
+## Manual Test Checklist (Phase 6D — Installer)
+Test on a **clean Windows 10 or 11 PC with no Node.js installed**:
+- [ ] **Build**: `client\build-installer.bat` finishes cleanly and prints `c:\CBT-System\client\dist\CBT-Client-Setup.exe`.
+- [ ] **Silent install**: Run `CBT-Client-Setup.exe /S` from an Administrator Command Prompt — completes with zero windows or prompts, installs to `C:\Program Files\CBT Exam Client`, and creates Desktop & Start Menu shortcuts named `CBT Exam Client` (or your branding name).
+- [ ] **No auto-start by default**: Restart Windows — verify the client does **not** launch automatically unless installed with `/AUTOSTART` (or the interactive checkbox was ticked).
+- [ ] **Auto-start switch**: Re-install with `CBT-Client-Setup.exe /S /AUTOSTART` — verify the entry appears under `HKLM\Software\Microsoft\Windows\CurrentVersion\Run` and launches at login.
+- [ ] **App opens & finds server**: Launch `CBT Exam Client` from the Desktop or Start Menu shortcut — it opens on a PC with no Node.js, automatically discovers the CBT server on the LAN, and displays the login screen.
+- [ ] **Silent uninstall**: Run `"C:\Program Files\CBT Exam Client\Uninstall CBT Exam Client.exe" /S` from an Administrator Command Prompt — verify the `Program Files\CBT Exam Client` folder, Desktop/Start Menu shortcuts, Run registry entry, and `%APPDATA%\cbt-client` are all removed.
+- [ ] **Interactive checkbox**: Double-click `CBT-Client-Setup.exe` — verify the Windows login startup checkbox is **unchecked by default**.
 
 ## Test
 1. **Server violation & timer sync tests (pytest):**
