@@ -1,9 +1,9 @@
-# CBT Electron Client (Phase 6A)
+# CBT Electron Client (Phase 6B)
 
-Windows desktop client shell for the NEW HORIZONS CBT System.
-In Phase 6A, this opens a normal resizable window, discovers the exam server automatically on the LAN, obtains a signed client token, attaches it to every request, and loads `/auth/login.html`.
+Windows desktop client for the NEW HORIZONS CBT System.
+In Phase 6B, the client enforces full-screen kiosk lockdown, focus/visibility violation tracking (3-violation auto-submit), copy/paste/cut/right-click/print/shortcut blocking during exams, and a translucent network-loss overlay with timer pause and automatic answer retry on reconnect.
 
-Lockdown rules, kiosk mode, violations, network button, release codes, hidden exit, Network Assist, and the silent installer are deferred to Phases 6B and 6C.
+The network button panel, one-time release codes, hidden instructor exit, tutor Network Assist screen, and silent Windows installer are deferred to Phase 6C.
 
 ## Requirements
 - Windows 10/11
@@ -18,13 +18,13 @@ npm install
 Dependencies are kept minimal and pulled only from the official npm registry (`electron` devDependency only).
 
 ## Run
-Normal mode (developer tools disabled):
+Normal mode (kiosk lockdown ON, developer tools and exit shortcut disabled):
 ```powershell
 cd c:\CBT-System\client
 npm start
 ```
 
-Developer mode (enables Electron DevTools via `CBT_CLIENT_DEV=1`):
+Developer mode (enables Electron DevTools, bypasses exam shortcut blocking, and allows toggling kiosk mode with `Ctrl+Shift+Alt+K` via `CBT_CLIENT_DEV=1`):
 ```powershell
 cd c:\CBT-System\client
 $env:CBT_CLIENT_DEV="1"; npm start
@@ -48,18 +48,30 @@ On startup, the client shows `"Looking for the exam server..."` and tries in thi
 - Exam pages run in an in-memory Electron session partition (`cbt-exam-session`); no exam answers or exam data are saved to disk.
 
 ## Test
-1. **Server token rules (pytest):**
+1. **Server violation & timer sync tests (pytest):**
    ```powershell
    cd c:\CBT-System
-   .\.venv\Scripts\python.exe -m pytest tests\test_phase6a.py
+   .\.venv\Scripts\python.exe -m pytest tests\test_phase6a.py tests\test_phase6b.py
    ```
-2. **LAN discovery check script (while the server is running):**
+2. **Client lockdown unit tests (Node built-in test runner):**
+   ```powershell
+   cd c:\CBT-System\client
+   npm test
+   ```
+3. **LAN discovery check script (while the server is running):**
    ```powershell
    cd c:\CBT-System
    .\.venv\Scripts\python.exe tools\check_discovery.py
    ```
-3. **End-to-end manual check:**
-   - Start the server in production mode (without `CBT_DEV=1`) on the server PC.
-   - Verify a normal browser trying to log in as a student is refused with `"Please use the exam app."`.
-   - Start the Electron client on the same PC or another PC on the same LAN.
-   - Confirm it discovers the server automatically, loads the login page, and allows a fake student to log in and start an exam.
+
+## Manual Test Checklist (Phase 6B)
+Run the server on the LAN, start the Electron client (`npm start`), log in as a fake student, and verify:
+- [ ] **Kiosk mode**: app opens full-screen, always on top, no menu bar, cannot resize, minimize, or close. (`Ctrl+Shift+Alt+K` does nothing unless `CBT_CLIENT_DEV=1`.)
+- [ ] **Pre-exam**: switching focus on the login or dashboard screen does **not** record a violation.
+- [ ] **1st violation**: start an exam, press `Alt+Tab` (or Windows key / `Ctrl+Shift+Esc`) and return — warning dialog shows `"Leaving the exam is not allowed. Do you want to submit your exam?"` with **Submit** and **Return to exam**. Click **Return to exam**.
+- [ ] **2nd violation**: switch focus again and return — same warning dialog appears (`2/3`). Click **Return to exam**.
+- [ ] **3rd violation**: switch focus a third time — server auto-submits the attempt and the client shows the submitted/result screen.
+- [ ] **Blocked actions in exam**: copy (`Ctrl+C`), paste (`Ctrl+V`), cut (`Ctrl+X`), right-click, dragging, selecting question text, printing (`Ctrl+P`), and `F5`, `Ctrl+R`, `Ctrl+W`, `Alt+F4`, `Ctrl+Shift+I`, `F12`, `F11` are all blocked.
+- [ ] **Network disconnected**: unplug the Ethernet cable or disable Wi-Fi during an exam and wait for the next heartbeat (or click an answer) — translucent overlay appears with `"Network Disconnected. Check your network."` and the on-screen timer pauses.
+- [ ] **Network reconnected**: plug the network back in — overlay disappears automatically, any unconfirmed answer is resent and saved from memory, and the timer resumes in sync with the server with no lost answers.
+- [ ] **Disk check**: confirm no exam answers or questions are written to disk on the client PC (only `serverId` and `lastAddress` in `settings.json`).

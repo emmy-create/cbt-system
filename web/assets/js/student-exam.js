@@ -25,17 +25,26 @@ const btnOpenSubmit = document.getElementById("btn-open-submit");
 const progressFillEl = document.getElementById("progress-fill");
 const progressTextEl = document.getElementById("progress-text");
 const gridEl = document.getElementById("question-grid");
+const networkOverlayEl = document.getElementById("network-overlay");
 
 const params = new URLSearchParams(window.location.search);
 const attemptId = Number(params.get("attempt"));
+const clientBridge = window.cbtClient || null;
+const isClientDev = Boolean(clientBridge && clientBridge.isDev);
 
 let examState = null;
+let examActive = false;
 let currentIndex = 0;
 let remainingSeconds = 0;
 let timerInterval = null;
 let heartbeatInterval = null;
 let retryInterval = null;
 let submitting = false;
+let networkDisconnected = false;
+let violationDialogOpen = false;
+let lastViolationMs = 0;
+let unbindClientViolation = null;
+const VIOLATION_DEBOUNCE_MS = 1200;
 
 // In-memory ONLY: confirmed answers from server, and pending unsent retries.
 const confirmedAnswers = new Map(); // question_id -> original_option_key
@@ -133,30 +142,171 @@ function renderQuestion() {
   btnNext.disabled = currentIndex >= examState.questions.length - 1;
 }
 
+function isConnectivityError(err) {
+  if (!err) return true;
+  if (typeof err.status === "number" && err.status > 0) return false;
+  return true;
+}
+
+function setNetworkDisconnected(disconnected) {
+  if (networkDisconnected === disconnected) return;
+  networkDisconnected = disconnected;
+  if (networkOverlayEl) {
+    networkOverlayEl.classList.toggle("hidden", !disconnected);
+  }
+  if (disconnected) {
+    setSaveStatus("Network disconnected — paused", "pending");
+  }
+}
+
+function setClientExamActive(active) {
+  examActive = Boolean(active);
+  if (clientBridge && typeof clientBridge.setExamActive === "function") {
+    clientBridge.setExamActive(examActive).catch(() => {});
+  }
+}
+
+async function reportViolation(kind = "FOCUS_LOST") {
+  if (!examActive || submitting || !attemptId) return;
+  const now = Date.now();
+  if (lastViolationMs > 0 && now - lastViolationMs < VIOLATION_DEBOUNCE_MS) {
+    return;
+  }
+  lastViolationMs = now;
+
+  try {
+    const res = await apiRequest(`/api/student/attempts/${attemptId}/violations`, {
+      method: "POST",
+      body: { kind },
+    });
+    if (res && res.auto_submitted) {
+      submitting = true;
+      setClientExamActive(false);
+      stopLoops();
+      window.location.href = `/student/result.html?attempt=${encodeURIComponent(attemptId)}`;
+      return;
+    }
+    if (violationDialogOpen || !examActive || submitting) return;
+    violationDialogOpen = true;
+    const count = res && typeof res.violation_count === "number" ? res.violation_count : "";
+    const maxV = res && typeof res.max_violations === "number" ? res.max_violations : 3;
+    const shouldSubmit = await confirmDialog({
+      title: count ? `Warning (${count}/${maxV})` : "Warning",
+      message: "Leaving the exam is not allowed. Do you want to submit your exam?",
+      confirmLabel: "Submit",
+      cancelLabel: "Return to exam",
+      confirmClass: "btn--danger",
+    });
+    violationDialogOpen = false;
+    if (shouldSubmit) {
+      await finalizeSubmit();
+    }
+  } catch (err) {
+    if (err && err.status === 409) {
+      setClientExamActive(false);
+      stopLoops();
+      window.location.href = `/student/result.html?attempt=${encodeURIComponent(attemptId)}`;
+      return;
+    }
+    if (isConnectivityError(err)) {
+      setNetworkDisconnected(true);
+    }
+  }
+}
+
+function shouldBlockExamKey(event) {
+  if (!examActive || isClientDev) return false;
+  const key = String(event.key || "").toLowerCase();
+  const ctrl = Boolean(event.ctrlKey || event.metaKey);
+  const shift = Boolean(event.shiftKey);
+  const alt = Boolean(event.altKey);
+
+  if (key === "f5" || key === "f11" || key === "f12") return true;
+  if (alt && key === "f4") return true;
+  if (ctrl && (key === "r" || key === "w" || key === "p")) return true;
+  if (ctrl && shift && (key === "i" || key === "j")) return true;
+  return false;
+}
+
+function installLockdownListeners() {
+  const preventWhenActive = (event) => {
+    if (examActive && !isClientDev) {
+      event.preventDefault();
+    }
+  };
+
+  document.addEventListener("copy", preventWhenActive);
+  document.addEventListener("cut", preventWhenActive);
+  document.addEventListener("paste", preventWhenActive);
+  document.addEventListener("contextmenu", preventWhenActive);
+  document.addEventListener("dragstart", preventWhenActive);
+  document.addEventListener("selectstart", preventWhenActive);
+
+  window.addEventListener("beforeprint", preventWhenActive);
+  window.addEventListener("keydown", (event) => {
+    if (shouldBlockExamKey(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      reportViolation("VISIBILITY_LOST");
+    }
+  });
+  window.addEventListener("blur", () => {
+    reportViolation("FOCUS_LOST");
+  });
+
+  if (clientBridge && typeof clientBridge.onViolation === "function") {
+    unbindClientViolation = clientBridge.onViolation((payload) => {
+      reportViolation((payload && payload.kind) || "FOCUS_LOST");
+    });
+  }
+
+  window.addEventListener("pagehide", () => {
+    setClientExamActive(false);
+    if (unbindClientViolation) {
+      unbindClientViolation();
+      unbindClientViolation = null;
+    }
+  });
+}
+
 async function sendAnswerToServer(questionId, optionKey) {
   try {
     const res = await apiRequest(`/api/student/attempts/${attemptId}/answers`, {
       method: "PUT",
       body: { question_id: questionId, selected_option: optionKey },
     });
+    if (networkDisconnected) {
+      setNetworkDisconnected(false);
+    }
     if (res && res.saved) {
       retryQueue.delete(questionId);
       if ((pendingSelection.get(questionId) || confirmedAnswers.get(questionId)) === optionKey) {
         pendingSelection.delete(questionId);
       }
       confirmedAnswers.set(questionId, res.selected_option);
-      setSaveStatus("All changes saved", "saved");
+      setSaveStatus(retryQueue.size > 0 ? "Retrying save..." : "All changes saved", retryQueue.size > 0 ? "pending" : "saved");
       updateProgress();
       renderGrid();
       renderQuestion();
     }
   } catch (err) {
     if (err.status === 409) {
+      setClientExamActive(false);
+      stopLoops();
       window.location.href = `/student/result.html?attempt=${encodeURIComponent(attemptId)}`;
       return;
     }
     retryQueue.set(questionId, optionKey);
-    setSaveStatus("Retrying save...", "pending");
+    if (isConnectivityError(err)) {
+      setNetworkDisconnected(true);
+    } else {
+      setSaveStatus("Retrying save...", "pending");
+    }
   }
 }
 
@@ -182,7 +332,10 @@ async function sendHeartbeat() {
       method: "POST",
       body: {},
     });
+    const wasDisconnected = networkDisconnected;
     if (res.auto_submitted) {
+      setNetworkDisconnected(false);
+      setClientExamActive(false);
       stopLoops();
       window.location.href = `/student/result.html?attempt=${encodeURIComponent(attemptId)}`;
       return;
@@ -191,8 +344,15 @@ async function sendHeartbeat() {
       remainingSeconds = res.remaining_seconds;
       updateTimerDisplay();
     }
-  } catch (_err) {
-    // Heartbeat failure: server pauses timer after ~15s silence; keep retrying silently.
+    if (wasDisconnected) {
+      setNetworkDisconnected(false);
+      setSaveStatus(retryQueue.size > 0 ? "Syncing answers..." : "Reconnected", retryQueue.size > 0 ? "pending" : "saved");
+      await flushRetries();
+    }
+  } catch (err) {
+    if (isConnectivityError(err)) {
+      setNetworkDisconnected(true);
+    }
   }
 }
 
@@ -214,6 +374,7 @@ function stopLoops() {
 async function finalizeSubmit() {
   if (submitting) return;
   submitting = true;
+  setClientExamActive(false);
   stopLoops();
   try {
     await apiRequest(`/api/student/attempts/${attemptId}/submit`, {
@@ -223,7 +384,12 @@ async function finalizeSubmit() {
     window.location.href = `/student/result.html?attempt=${encodeURIComponent(attemptId)}`;
   } catch (err) {
     submitting = false;
-    setAlert(alertEl, err.message, "error");
+    setClientExamActive(true);
+    if (isConnectivityError(err)) {
+      setNetworkDisconnected(true);
+    } else {
+      setAlert(alertEl, err.message, "error");
+    }
     startLoops();
   }
 }
@@ -255,6 +421,7 @@ async function openSubmitDialog() {
 function startLoops() {
   stopLoops();
   timerInterval = window.setInterval(() => {
+    if (networkDisconnected) return;
     if (remainingSeconds > 0) {
       remainingSeconds -= 1;
       updateTimerDisplay();
@@ -266,7 +433,13 @@ function startLoops() {
 
   const hbMs = ((examState && examState.heartbeat_interval_seconds) || 5) * 1000;
   heartbeatInterval = window.setInterval(sendHeartbeat, hbMs);
-  retryInterval = window.setInterval(flushRetries, 3000);
+  retryInterval = window.setInterval(() => {
+    if (networkDisconnected) {
+      sendHeartbeat();
+    } else {
+      flushRetries();
+    }
+  }, 3000);
 }
 
 btnPrev.addEventListener("click", () => {
@@ -318,6 +491,8 @@ async function init() {
     updateProgress();
     renderQuestion();
     renderGrid();
+    installLockdownListeners();
+    setClientExamActive(true);
     startLoops();
   } catch (err) {
     setAlert(alertEl, err.message, "error");

@@ -2548,7 +2548,65 @@
   width: 44px;
   height: 44px;
   pointer-events: none;
-  z-index: 30;
+  z-index: 960;
+}
+
+/* Phase 6B: lockdown & network-loss overlay */
+.exam-taking-page .exam-question-card,
+.exam-taking-page .exam-q-text,
+.exam-taking-page .exam-options {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.network-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  background: var(--overlay-backdrop);
+  backdrop-filter: blur(3px);
+}
+
+.network-overlay__card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--surface-card);
+  border: 1px solid var(--status-warning-border);
+  border-top: 5px solid var(--status-danger-solid);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.network-overlay__title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--status-danger-text);
+  margin-bottom: var(--space-2);
+}
+
+.network-overlay__message {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.network-overlay__sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+@media print {
+  .exam-taking-page {
+    display: none !important;
+  }
 }
 
 @media (max-width: 860px) {

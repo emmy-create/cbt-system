@@ -1,17 +1,24 @@
 "use strict";
 
 const path = require("path");
-const { app, BrowserWindow, ipcMain, session } = require("electron");
+const { app, BrowserWindow, ipcMain, Menu, session } = require("electron");
 const {
   connectByManualInput,
   discoverServer,
   fetchClientToken,
 } = require("./discovery");
+const {
+  createViolationGate,
+  getWindowLockdownOptions,
+  isDevKioskExitShortcut,
+  shouldBlockShortcut,
+} = require("./lockdown");
 const { loadSettings, saveSettings } = require("./settings");
 
 const IS_DEV = process.env.CBT_CLIENT_DEV === "1";
 const CLIENT_TOKEN_HEADER = "X-CBT-Client-Token";
 const EXAM_SESSION_PARTITION = "cbt-exam-session"; // In-memory partition: nothing exam-related persisted to disk.
+const violationGate = createViolationGate();
 
 let mainWindow = null;
 let headerHookRegistered = false;
@@ -114,17 +121,37 @@ async function runAutoDiscovery() {
   }
 }
 
+function applyKioskState(win, locked) {
+  if (!win || win.isDestroyed()) return;
+  win.setMenuBarVisibility(false);
+  win.setResizable(!locked);
+  win.setMinimizable(!locked);
+  win.setMaximizable(!locked);
+  win.setClosable(!locked);
+  win.setAlwaysOnTop(locked, locked ? "screen-saver" : "normal");
+  win.setFullScreen(locked);
+  win.setKiosk(locked);
+}
+
+function reportWindowViolation(kind) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (!violationGate.shouldReport()) return;
+  mainWindow.webContents.send("cbt:violation", { kind });
+}
+
 function createWindow() {
   const examSession = session.fromPartition(EXAM_SESSION_PARTITION);
   registerClientTokenHeader(examSession);
+  Menu.setApplicationMenu(null);
+
+  const lockOpts = getWindowLockdownOptions(IS_DEV);
 
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 900,
     minHeight: 620,
-    resizable: true,
-    autoHideMenuBar: true,
+    ...lockOpts,
     title: "Exam App",
     webPreferences: {
       session: examSession,
@@ -136,14 +163,74 @@ function createWindow() {
     },
   });
 
-  mainWindow.setMenuBarVisibility(false);
-
-  if (IS_DEV) {
+  if (!IS_DEV) {
+    applyKioskState(mainWindow, true);
+  } else {
+    mainWindow.setMenuBarVisibility(false);
     mainWindow.webContents.openDevTools({ mode: "detach" });
   }
 
+  mainWindow.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown") return;
+
+    if (IS_DEV && isDevKioskExitShortcut(input, IS_DEV)) {
+      event.preventDefault();
+      const nextLocked = !mainWindow.isKiosk();
+      applyKioskState(mainWindow, nextLocked);
+      return;
+    }
+
+    if (
+      shouldBlockShortcut(input, {
+        isExamActive: violationGate.isExamActive(),
+        isDev: IS_DEV,
+      })
+    ) {
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.webContents.on("context-menu", (event) => {
+    if (violationGate.isExamActive() && !IS_DEV) {
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.on("close", (event) => {
+    if (!IS_DEV) {
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.on("minimize", (event) => {
+    if (!IS_DEV) {
+      event.preventDefault();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.restore();
+        mainWindow.focus();
+      }
+    }
+    reportWindowViolation("WINDOW_MINIMIZED");
+  });
+
+  mainWindow.on("blur", () => {
+    reportWindowViolation("FOCUS_LOST");
+  });
+
+  mainWindow.on("hide", () => {
+    reportWindowViolation("WINDOW_HIDDEN");
+  });
+
+  mainWindow.webContents.on("did-navigate", (_event, url) => {
+    // Only keep violation tracking active while on the exam page.
+    if (typeof url === "string" && !url.includes("/student/exam.html")) {
+      violationGate.setExamActive(false);
+    }
+  });
+
   mainWindow.webContents.on("did-fail-load", (_event, _code, _desc, validatedURL) => {
     if (validatedURL && validatedURL.startsWith("http")) {
+      violationGate.setExamActive(false);
       setStatus({
         searching: false,
         title: "Connection lost",
@@ -155,11 +242,30 @@ function createWindow() {
   });
 
   mainWindow.on("closed", () => {
+    violationGate.reset();
     mainWindow = null;
   });
 }
 
 ipcMain.handle("cbt:get-state", () => currentState);
+
+ipcMain.handle("cbt:set-exam-active", (_event, active) => {
+  const isActive = Boolean(active);
+  violationGate.setExamActive(isActive);
+  if (mainWindow && !mainWindow.isDestroyed() && !IS_DEV) {
+    applyKioskState(mainWindow, true);
+  }
+  return { ok: true, active: isActive };
+});
+
+ipcMain.handle("cbt:toggle-dev-kiosk", () => {
+  if (!IS_DEV || !mainWindow || mainWindow.isDestroyed()) {
+    return { ok: false, error: "Developer mode is not enabled." };
+  }
+  const nextLocked = !mainWindow.isKiosk();
+  applyKioskState(mainWindow, nextLocked);
+  return { ok: true, kiosk: nextLocked };
+});
 
 ipcMain.handle("cbt:retry-discovery", async () => {
   await runAutoDiscovery();

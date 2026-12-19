@@ -60,6 +60,15 @@
     </aside>
   </div>
 
+  <!-- Phase 6B network-loss translucent overlay (timer pauses while visible) -->
+  <div id="network-overlay" class="network-overlay hidden" role="alert" aria-live="assertive">
+    <div class="network-overlay__card">
+      <div class="network-overlay__title">Network Disconnected</div>
+      <p class="network-overlay__message">Network Disconnected. Check your network.</p>
+      <p class="network-overlay__sub">Your timer is paused and your answers are kept in memory until reconnected.</p>
+    </div>
+  </div>
+
   <!-- Reserved empty spot for Phase 6 network button -->
   <div id="network-button-slot" class="network-button-slot" aria-hidden="true"></div>
 

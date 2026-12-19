@@ -44,6 +44,7 @@
   --border-input: #d1d7e4;
   --border-focus: #1e2d8f;
   --focus-ring: rgba(30, 45, 143, 0.16);
+  --overlay-backdrop: rgba(15, 23, 71, 0.62);
   --text-primary: #111827;
   --text-secondary: #475569;
   --text-muted: #6b7280;
