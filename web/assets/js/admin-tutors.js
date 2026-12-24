@@ -131,7 +131,30 @@ async function loadTutors({ notify = false } = {}) {
   }
 }
 
-function openCreateModal() {
+async function fetchDepartmentOptions(selected = "") {
+  let items = [];
+  try {
+    const res = await apiRequest("/api/departments");
+    items = res.items || [];
+  } catch (_err) {
+    items = [];
+  }
+  const normalizedSelected = String(selected || "").trim().toLowerCase();
+  const hasSelected =
+    selected && items.some((d) => String(d.name).trim().toLowerCase() === normalizedSelected);
+  const opts = [`<option value="">Select department (e.g. Computer Science)</option>`];
+  if (selected && !hasSelected) {
+    opts.push(`<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)}</option>`);
+  }
+  for (const d of items) {
+    const isSel = selected && String(d.name).trim().toLowerCase() === normalizedSelected;
+    opts.push(`<option value="${escapeHtml(d.name)}" ${isSel ? "selected" : ""}>${escapeHtml(d.name)}</option>`);
+  }
+  return opts.join("");
+}
+
+async function openCreateModal() {
+  const deptOptions = await fetchDepartmentOptions("");
   openModal({
     title: "Create Tutor Account",
     subtitle: "New tutor will be able to create courses and manage exams",
@@ -151,7 +174,7 @@ function openCreateModal() {
         </div>
         <div class="field">
           <label class="field__label" for="new-department">Department</label>
-          <input class="input" type="text" id="new-department" placeholder="e.g. Computer Science">
+          <select class="select" id="new-department" data-placeholder="e.g. Computer Science">${deptOptions}</select>
         </div>
         <div class="field">
           <label class="field__label" for="new-phone">Phone Number</label>
@@ -267,8 +290,9 @@ async function openViewModal(tutorId) {
   });
 }
 
-function openEditModal(tutor) {
+async function openEditModal(tutor) {
   const isArchived = tutor.status === "ARCHIVED";
+  const deptOptions = await fetchDepartmentOptions(tutor.department || "");
   openModal({
     title: "Edit Tutor",
     subtitle: `Editing: ${tutor.email}`,
@@ -284,7 +308,7 @@ function openEditModal(tutor) {
         </div>
         <div class="field">
           <label class="field__label" for="edit-department">Department</label>
-          <input class="input" type="text" id="edit-department" value="${escapeHtml(tutor.department || "")}" placeholder="e.g. Computer Science">
+          <select class="select" id="edit-department" data-placeholder="e.g. Computer Science">${deptOptions}</select>
         </div>
         <div class="field">
           <label class="field__label" for="edit-phone">Phone Number</label>

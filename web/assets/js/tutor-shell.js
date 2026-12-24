@@ -73,6 +73,7 @@ export async function initTutorShell({ active, title, subtitle = "" }) {
 
   const accountId = getAccountIdFromUrl();
   const branding = await loadBranding();
+  window.__cbtPeriodLabel = branding?.period_label || "Semester";
   document.title = `${title} | ${branding.institution_name} CBT`;
 
   const logoSrc = brandLogoUrl(branding);

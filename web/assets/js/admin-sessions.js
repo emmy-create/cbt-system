@@ -13,6 +13,8 @@ import {
   showToast,
 } from "./ui.js";
 
+let periodLabel = "Semester";
+let periodLabelPlural = "Semesters";
 let sessions = [];
 let activeTutors = [];
 const expandedSessionIds = new Set();
@@ -47,14 +49,15 @@ async function createSessionByName(name) {
     body: { name: cleaned },
   });
   expandedSessionIds.add(created.id);
-  showToast(`Session "${created.name}" created with First and Second semesters.`, "success");
+  const createdNames = (created.semesters || []).map((s) => s.name).join(", ");
+  showToast(`Session "${created.name}" created${createdNames ? ` with ${createdNames}` : ""}.`, "success");
   await loadSessions();
 }
 
 function openNewSessionModal() {
   openModal({
     title: "Create Academic Session",
-    subtitle: "First Semester and Second Semester are created automatically.",
+    subtitle: "Periods are created automatically based on your active Period Type setting (Semester or Term).",
     size: "sm",
     bodyHtml: `
       <form id="modal-session-form">
@@ -142,9 +145,9 @@ async function openAssignTutorModal(session, semester) {
   if (available.length === 0) {
     openModal({
       title: "Assign Tutor",
-      subtitle: `${session.name} — ${semester.name} Semester`,
+      subtitle: `${session.name} — ${semester.name}`,
       size: "sm",
-      bodyHtml: `<p class="text-secondary" style="margin:0;">All active tutors are already assigned to this semester, or no active tutors exist yet.</p>`,
+      bodyHtml: `<p class="text-secondary" style="margin:0;">All active tutors are already assigned to this ${escapeHtml(periodLabel.toLowerCase())}, or no active tutors exist yet.</p>`,
       buttons: [{ label: "Close", className: "btn--primary" }],
     });
     return;
@@ -159,13 +162,13 @@ async function openAssignTutorModal(session, semester) {
 
   openModal({
     title: "Assign Tutor",
-    subtitle: `${session.name} — ${semester.name} Semester`,
+    subtitle: `${session.name} — ${semester.name}`,
     size: "sm",
     bodyHtml: `
       <div class="field">
         <label class="field__label" for="assign-tutor-select">Select Active Tutor</label>
         <select class="select" id="assign-tutor-select">${optionsHtml}</select>
-        <span class="field__hint">Assigned tutors can open this session and semester in their portal.</span>
+        <span class="field__hint">Assigned tutors can open this session and ${escapeHtml(periodLabel.toLowerCase())} in their portal.</span>
       </div>
     `,
     buttons: [
@@ -183,7 +186,7 @@ async function openAssignTutorModal(session, semester) {
               body: { tutor_id: tutorId },
             });
             semesterTutorsCache.delete(semester.id);
-            showToast(`Tutor assigned to ${session.name} (${semester.name} Semester).`, "success");
+            showToast(`Tutor assigned to ${session.name} (${semester.name}).`, "success");
             modal.close();
             await loadSessions();
           } catch (err) {
@@ -231,7 +234,7 @@ function renderSemesterBox(session, semester, isSecond) {
     <div class="semester-box ${isSecond ? "semester-box--second" : ""}">
       <div class="semester-box__header">
         <div>
-          <h3 class="semester-box__title">${escapeHtml(semester.name)} Semester</h3>
+          <h3 class="semester-box__title">${escapeHtml(semester.name)}</h3>
           <div class="text-muted" style="font-size:0.78rem;">
             ${escapeHtml(semester.course_count)} course(s) · ${escapeHtml(semester.tutor_count)} tutor(s)
           </div>
@@ -259,7 +262,7 @@ function renderSessions() {
     container.innerHTML = `
       <div class="empty-state">
         <strong>No academic sessions yet</strong>
-        Create a session above (e.g. 2025/2026). First and Second semesters are added automatically.
+        Create a session above (e.g. 2025/2026). ${escapeHtml(periodLabelPlural)} are added automatically based on your Settings.
       </div>
     `;
     return;
@@ -281,7 +284,7 @@ function renderSessions() {
               <div>
                 <div class="session-card__name">${escapeHtml(session.name)}</div>
                 <div class="session-card__meta">
-                  <span>${(session.semesters || []).length} semesters</span>
+                  <span>${(session.semesters || []).length} ${escapeHtml(((session.semesters || []).length === 1 ? periodLabel : periodLabelPlural).toLowerCase())}</span>
                   <span>&bull;</span>
                   <span>${totalCourses} course(s)</span>
                   <span>&bull;</span>
@@ -376,8 +379,8 @@ function renderSessions() {
     btn.addEventListener("click", async () => {
       const { semesterId, tutorId, tutorName, sessionName, semesterName } = btn.dataset;
       const ok = await confirmDialog({
-        title: "Remove tutor from semester?",
-        message: `Remove ${tutorName} from ${sessionName} (${semesterName} Semester)?`,
+        title: `Remove tutor from ${periodLabel.toLowerCase()}?`,
+        message: `Remove ${tutorName} from ${sessionName} (${semesterName})?`,
         confirmLabel: "Remove",
         cancelLabel: "Cancel",
         confirmClass: "btn--danger",
@@ -388,7 +391,7 @@ function renderSessions() {
           method: "DELETE",
         });
         semesterTutorsCache.delete(Number(semesterId));
-        showToast("Tutor removed from semester.", "success");
+        showToast(`Tutor removed from ${periodLabel.toLowerCase()}.`, "success");
         await loadSessions();
       } catch (err) {
         setAlert(alertBox(), err.message, "error");
@@ -423,10 +426,18 @@ async function loadSessions({ notify = false } = {}) {
 async function init() {
   const ctx = await initAdminShell({
     active: "sessions",
-    title: "Sessions & Semesters",
-    subtitle: "Create academic sessions and assign tutors to First and Second semesters",
+    title: "Sessions & Periods",
+    subtitle: "Create academic sessions and assign tutors to each period",
   });
   if (!ctx) return;
+
+  periodLabel = ctx.branding?.period_label || "Semester";
+  periodLabelPlural = periodLabel === "Term" ? "Terms" : "Semesters";
+  const topTitle = document.querySelector(".topbar__title");
+  if (topTitle) topTitle.textContent = `Sessions & ${periodLabelPlural}`;
+  const topSub = document.querySelector(".topbar__subtitle");
+  if (topSub) topSub.textContent = `Create academic sessions and assign tutors to ${periodLabelPlural.toLowerCase()}`;
+  document.title = `Sessions & ${periodLabelPlural} | ${ctx.branding.institution_name} CBT`;
 
   const refreshBtn = document.getElementById("btn-refresh-sessions");
   refreshBtn.innerHTML = `${ICONS.refresh}<span>Refresh</span>`;

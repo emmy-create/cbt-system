@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from server.app.catalog_helpers import ensure_department, normalize_course_code
 from server.app.config import Settings, get_settings
 from server.app.db import Base, engine as default_engine, init_db
 from server.app.models import (
@@ -213,12 +214,15 @@ def seed_database(
         courses_by_dept: dict[str, list[Course]] = {}
         for item in payload["courses"]:
             owner = tutors_by_email[item["tutor_email"].strip().lower()]
+            code, code_norm = normalize_course_code(item["code"])
+            dept_obj, _ = ensure_department(session, item.get("department"))
             course = Course(
                 semester_id=first_semester.id,
                 tutor_id=owner.id,
-                code=item["code"],
+                code=code,
+                code_norm=code_norm,
                 title=item["title"],
-                department=item.get("department"),
+                department=dept_obj.name if dept_obj is not None else None,
                 registration_open=bool(item.get("registration_open", True)),
             )
             session.add(course)
@@ -226,12 +230,15 @@ def seed_database(
             if course.department:
                 courses_by_dept.setdefault(course.department, []).append(course)
 
+        test_code, test_code_norm = normalize_course_code(DEV_TEST_COURSE_CODE)
+        test_dept, _ = ensure_department(session, "Systems Engineering")
         test_course = Course(
             semester_id=first_semester.id,
             tutor_id=test_tutor.id,
-            code=DEV_TEST_COURSE_CODE,
+            code=test_code,
+            code_norm=test_code_norm,
             title="Dev Testing Fundamentals",
-            department="Systems Engineering",
+            department=test_dept.name if test_dept is not None else "Systems Engineering",
             registration_open=True,
         )
         session.add(test_course)

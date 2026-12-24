@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -62,6 +63,18 @@ class InstitutionSettings(Base):
     release_secret: Mapped[str] = mapped_column(String(128), nullable=False)
     cloud_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     registration_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    period_type: Mapped[str] = mapped_column(String(16), nullable=False, default="SEMESTER")
+
+
+class Department(Base):
+    """Managed list of departments/faculties/classes."""
+
+    __tablename__ = "departments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    name_norm: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
 class User(Base):
@@ -155,10 +168,11 @@ class AccountTransfer(Base):
 
 
 class Course(Base):
-    """Course owned by a tutor within a specific semester."""
+    """Course in a specific semester/term; tutor_id is NULL while unclaimed in catalogue."""
 
     __tablename__ = "courses"
     __table_args__ = (
+        UniqueConstraint("semester_id", "code_norm", name="uq_courses_semester_code_norm"),
         Index("ix_courses_semester_id", "semester_id"),
         Index("ix_courses_tutor_id", "tutor_id"),
         Index("ix_courses_semester_tutor", "semester_id", "tutor_id"),
@@ -168,19 +182,30 @@ class Course(Base):
     semester_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("semesters.id", ondelete="CASCADE"), nullable=False
     )
-    tutor_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    tutor_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True
     )
     code: Mapped[str] = mapped_column(String(32), nullable=False)
+    code_norm: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     department: Mapped[str | None] = mapped_column(String(255), nullable=True)
     registration_open: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
     semester: Mapped["Semester"] = relationship(back_populates="courses")
-    tutor: Mapped["User"] = relationship(back_populates="courses")
+    tutor: Mapped["User | None"] = relationship(back_populates="courses")
     enrollments: Mapped[list["Enrollment"]] = relationship(back_populates="course")
     exams: Mapped[list["Exam"]] = relationship(back_populates="course")
+
+
+@event.listens_for(Course, "before_insert")
+@event.listens_for(Course, "before_update")
+def _populate_course_code_norm(_mapper, _connection, target: Course) -> None:
+    from server.app.catalog_helpers import normalize_course_code
+
+    _disp, norm = normalize_course_code(target.code)
+    if norm:
+        target.code_norm = norm
 
 
 class Student(Base):

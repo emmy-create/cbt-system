@@ -29,7 +29,8 @@ function toLocalInputValue(iso) {
 function renderExams(items) {
   const grid = document.getElementById("exams-grid");
   if (!selectedCourseId) {
-    grid.innerHTML = `<div class="empty-state">No courses available in this semester. Create a course on the Dashboard first.</div>`;
+    const periodLower = (window.__cbtPeriodLabel || "Semester").toLowerCase();
+    grid.innerHTML = `<div class="empty-state">No courses available in this ${escapeHtml(periodLower)}. Create a course on the Dashboard first.</div>`;
     return;
   }
   if (!items.length) {
@@ -163,7 +164,7 @@ function openExamModal(exam = null) {
             <input class="input" id="exam-session-ro" type="text" value="${escapeHtml(sessionLabel)}" readonly>
           </div>
           <div class="field">
-            <label class="field__label" for="exam-semester-ro">Semester</label>
+            <label class="field__label" for="exam-semester-ro">${escapeHtml(window.__cbtPeriodLabel || "Semester")}</label>
             <input class="input" id="exam-semester-ro" type="text" value="${escapeHtml(semesterLabel)}" readonly>
           </div>
           <div class="field">

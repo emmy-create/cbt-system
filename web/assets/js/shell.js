@@ -16,6 +16,8 @@ const NAV_GROUPS = [
     label: "Management",
     items: [
       { key: "tutors", label: "Tutors", href: "/admin/tutors.html", icon: ICONS.users, badgeId: "nav-tutors-count" },
+      { key: "departments", label: "Departments", href: "/admin/departments.html", icon: ICONS.book },
+      { key: "courses", label: "Course Catalogue", href: "/admin/courses.html", icon: ICONS.clipboard },
       { key: "sessions", label: "Sessions & Semesters", href: "/admin/sessions.html", icon: ICONS.calendar },
       { key: "matric", label: "Matric Tools", href: "/admin/matric.html", icon: ICONS.idCard },
       { key: "audit", label: "Audit Log", href: "/admin/audit.html", icon: ICONS.clipboard },
@@ -56,22 +58,26 @@ export async function initAdminShell({ active, title, subtitle = "" }) {
     ? `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(branding.institution_name)} logo">`
     : escapeHtml(getLogoInitials(branding.institution_name));
 
+  const periodLabel = branding?.period_label || "Semester";
+  const periodLabelPlural = periodLabel === "Term" ? "Terms" : "Semesters";
   const navHtml = NAV_GROUPS.map(
     (group) => `
       <div class="sidebar__group">
         <div class="sidebar__group-label">${escapeHtml(group.label)}</div>
         ${group.items
-          .map(
-            (item) => `
+          .map((item) => {
+            const label =
+              item.key === "sessions" ? `Sessions & ${periodLabelPlural}` : item.label;
+            return `
           <a href="${item.href}" class="sidebar__link ${item.key === active ? "is-active" : ""}">
-            <span class="sidebar__link-main">${item.icon}<span>${escapeHtml(item.label)}</span></span>
+            <span class="sidebar__link-main">${item.icon}<span>${escapeHtml(label)}</span></span>
             ${
               item.badgeId
                 ? `<span class="sidebar__badge hidden" id="${item.badgeId}">0</span>`
                 : ""
             }
-          </a>`
-          )
+          </a>`;
+          })
           .join("")}
       </div>`
   ).join("");

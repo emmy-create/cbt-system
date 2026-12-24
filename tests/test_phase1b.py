@@ -111,6 +111,8 @@ def test_branding_defaults_setup_once_then_409_and_admin_update(tmp_path: Path, 
             "accent_colour": "#ffffff",
             "setup_complete": False,
             "registration_enabled": True,
+            "period_type": "SEMESTER",
+            "period_label": "Semester",
         }
 
         status_resp = client.get("/api/setup/status")

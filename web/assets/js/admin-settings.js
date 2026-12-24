@@ -45,6 +45,7 @@ async function init() {
   await loadLicencePanel();
   bindLicenceEvents();
   await loadRegistrationSetting();
+  await loadPeriodSetting();
 
   // Fill branding form
   const nameInput = document.getElementById("brand-name-input");
@@ -190,6 +191,48 @@ async function loadRegistrationSetting() {
       setAlert(alertEl, err.message, "error");
     } finally {
       toggle.disabled = false;
+    }
+  });
+}
+
+function renderPeriodSetting(periodType, periodLabel) {
+  const select = document.getElementById("select-period-type");
+  const badge = document.getElementById("period-mode-badge");
+  if (select) select.value = periodType || "SEMESTER";
+  if (badge) badge.textContent = periodLabel || (periodType === "TERM" ? "Term" : "Semester");
+}
+
+async function loadPeriodSetting() {
+  const select = document.getElementById("select-period-type");
+  const btn = document.getElementById("btn-save-period-type");
+  const alertEl = document.getElementById("period-alert");
+  if (!select || !btn) return;
+  try {
+    const res = await apiRequest("/api/admin/period-setting");
+    renderPeriodSetting(res.period_type, res.period_label);
+  } catch (err) {
+    setAlert(alertEl, err.message, "error");
+  }
+
+  btn.addEventListener("click", async () => {
+    setAlert(alertEl, "");
+    btn.disabled = true;
+    try {
+      const updated = await apiRequest("/api/admin/period-setting", {
+        method: "POST",
+        body: { period_type: select.value },
+      });
+      renderPeriodSetting(updated.period_type, updated.period_label);
+      setAlert(
+        alertEl,
+        `Period type set to ${updated.period_label}. New sessions will use ${updated.period_label} mode.`,
+        "success"
+      );
+      showToast(`Switched to ${updated.period_label} mode.`, "success");
+    } catch (err) {
+      setAlert(alertEl, err.message, "error");
+    } finally {
+      btn.disabled = false;
     }
   });
 }

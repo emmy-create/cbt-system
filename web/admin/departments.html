@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Departments | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="dept-alert" class="alert hidden" role="alert"></div>
+
+    <section class="panel">
+      <div class="panel__header">
+        <h2 class="panel__title">
+          Departments
+          <span class="panel__count" id="dept-count">(0)</span>
+        </h2>
+        <div class="panel__actions">
+          <button type="button" class="btn btn--outline btn--sm" id="btn-refresh-depts">Refresh</button>
+        </div>
+      </div>
+
+      <div class="panel__toolbar">
+        <form id="form-add-dept" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:100%;">
+          <label class="sr-only" for="new-dept-name">Department name</label>
+          <input
+            type="text"
+            id="new-dept-name"
+            class="input input--plain input--search"
+            placeholder="e.g. Computer Science"
+            autocomplete="off"
+            required
+          >
+          <button type="submit" class="btn btn--primary btn--sm" id="btn-add-dept">Add Department</button>
+          <span class="field__hint">Duplicates are matched ignoring upper/lower case and extra spaces.</span>
+        </form>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Department</th>
+              <th>Tutors / Users</th>
+              <th>Courses</th>
+              <th>Students</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="dept-tbody">
+            <tr><td colspan="6" class="empty-state">Loading departments...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/admin-departments.js"></script>
+</body>
+</html>

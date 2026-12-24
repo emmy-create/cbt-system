@@ -26,12 +26,20 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from server.app.audit import record_audit
+from server.app.catalog_helpers import (
+    ensure_department,
+    get_period_type,
+    normalize_course_code,
+    normalize_department_name,
+    period_label,
+)
 from server.app.licensing import ensure_licence_allows_write, ensure_student_limit
 from server.app.deps import get_client_ip, get_db, require_tutor
 from server.app.models import (
     AcademicSession,
     AccountTransfer,
     Course,
+    Department,
     Enrollment,
     Exam,
     ExamAttempt,
@@ -571,6 +579,124 @@ def list_courses(
     }
 
 
+class DepartmentQuickAddRequest(BaseModel):
+    name: str
+
+
+class CourseClaimRequest(BaseModel):
+    course_id: int
+
+
+@router.post("/departments", status_code=status.HTTP_201_CREATED)
+def tutor_add_department(
+    payload: DepartmentQuickAddRequest,
+    request: Request,
+    account_id: int | None = Query(default=None),
+    current_user: User = Depends(require_tutor),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Allow tutors to add a new department from the 'Add new department...' dropdown option."""
+    effective_account, is_additional_role = _resolve_tutor_account(db, current_user, account_id)
+    display, norm = normalize_department_name(payload.name)
+    if not display:
+        _fail(status.HTTP_400_BAD_REQUEST, "Department name is required.")
+    if len(display) > 255:
+        _fail(status.HTTP_400_BAD_REQUEST, "Department name must be at most 255 characters.")
+    existing = db.scalar(select(Department).where(Department.name_norm == norm))
+    if existing is not None:
+        _fail(
+            status.HTTP_409_CONFLICT,
+            f"Department '{existing.name}' already exists.",
+        )
+    dept = Department(name=display, name_norm=norm)
+    db.add(dept)
+    db.flush()
+    _audit(
+        db,
+        actor=current_user,
+        effective_account=effective_account,
+        is_additional_role=is_additional_role,
+        action="DEPARTMENT_CREATED",
+        target=f"department:{dept.id}",
+        detail=f"Tutor added department '{dept.name}'",
+        request=request,
+    )
+    db.commit()
+    return {"id": dept.id, "name": dept.name}
+
+
+@router.get("/catalogue")
+def list_unclaimed_catalogue(
+    semester_id: int = Query(..., ge=1),
+    account_id: int | None = Query(default=None),
+    current_user: User = Depends(require_tutor),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return unclaimed catalogue courses for the selected session and period."""
+    effective_account, _ = _resolve_tutor_account(db, current_user, account_id)
+    _ensure_assigned_semester(db, effective_account.id, semester_id)
+    courses = list(
+        db.scalars(
+            select(Course)
+            .where(Course.semester_id == semester_id, Course.tutor_id.is_(None))
+            .order_by(Course.code.asc(), Course.id.asc())
+        ).all()
+    )
+    return {
+        "semester_id": semester_id,
+        "items": [
+            {
+                "id": c.id,
+                "code": c.code,
+                "title": c.title,
+                "department": c.department,
+                "semester_id": c.semester_id,
+            }
+            for c in courses
+        ],
+    }
+
+
+@router.post("/courses/claim", status_code=status.HTTP_200_OK)
+def claim_catalogue_course(
+    payload: CourseClaimRequest,
+    request: Request,
+    account_id: int | None = Query(default=None),
+    current_user: User = Depends(require_tutor),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Claim an unclaimed catalogue course for the current tutor in that session and period."""
+    ensure_licence_allows_write(request, "claim a course")
+    effective_account, is_additional_role = _resolve_tutor_account(db, current_user, account_id)
+    course = db.get(Course, payload.course_id)
+    if course is None:
+        _fail(status.HTTP_404_NOT_FOUND, "Course not found.")
+    assert course is not None
+    _ensure_assigned_semester(db, effective_account.id, course.semester_id)
+
+    if course.tutor_id is not None:
+        _fail(
+            status.HTTP_409_CONFLICT,
+            f"Course '{course.code}' has already been claimed by another tutor.",
+        )
+
+    course.tutor_id = effective_account.id
+    _set_last_semester(current_user.id, effective_account.id, course.semester_id)
+    _audit(
+        db,
+        actor=current_user,
+        effective_account=effective_account,
+        is_additional_role=is_additional_role,
+        action="COURSE_CLAIMED",
+        target=f"course:{course.id}",
+        detail=f"Claimed catalogue course {course.code} ({course.title})",
+        request=request,
+    )
+    db.commit()
+    db.refresh(course)
+    return _course_card(db, course)
+
+
 @router.post("/courses", status_code=status.HTTP_201_CREATED)
 def create_course(
     payload: CourseCreateRequest,
@@ -579,37 +705,39 @@ def create_course(
     current_user: User = Depends(require_tutor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Create a course within an assigned semester."""
+    """Create a course within an assigned semester/term."""
     ensure_licence_allows_write(request, "create a new course")
     effective_account, is_additional_role = _resolve_tutor_account(db, current_user, account_id)
     _ensure_assigned_semester(db, effective_account.id, payload.semester_id)
 
-    code = payload.code.strip().upper()
+    code, code_norm = normalize_course_code(payload.code)
     title = payload.title.strip()
-    if not code:
+    if not code or not code_norm:
         _fail(status.HTTP_400_BAD_REQUEST, "Course code is required.")
     if not title:
         _fail(status.HTTP_400_BAD_REQUEST, "Course title is required.")
 
+    p_label = period_label(get_period_type(db)).lower()
     existing = db.scalar(
         select(Course).where(
-            Course.tutor_id == effective_account.id,
             Course.semester_id == payload.semester_id,
-            func.upper(Course.code) == code,
+            Course.code_norm == code_norm,
         )
     )
     if existing is not None:
         _fail(
             status.HTTP_409_CONFLICT,
-            f"Course '{code}' already exists in this semester.",
+            f"A course with code '{existing.code}' already exists in this session and {p_label}.",
         )
 
+    dept_obj, _ = ensure_department(db, payload.department)
     course = Course(
         semester_id=payload.semester_id,
         tutor_id=effective_account.id,
         code=code,
+        code_norm=code_norm,
         title=title,
-        department=_clean(payload.department),
+        department=dept_obj.name if dept_obj is not None else None,
         registration_open=bool(payload.registration_open),
     )
     db.add(course)
@@ -1700,6 +1828,7 @@ async def upload_students_excel(
     added = 0
     skipped = 0
     seen_in_file: set[str] = set()
+    departments_added: list[str] = []
 
     for row_num, row in enumerate(rows[1:], start=2):
         if not row or all(cell is None or str(cell).strip() == "" for cell in row):
@@ -1719,7 +1848,11 @@ async def upload_students_excel(
         if not full_name:
             _fail(status.HTTP_400_BAD_REQUEST, f"Row {row_num}: Full Name is required.")
         surname, other_names = _split_full_name(full_name)
-        department = _clean(_cell("department"))
+        raw_dept = _clean(_cell("department"))
+        dept_obj, dept_created = ensure_department(db, raw_dept)
+        if dept_created and dept_obj is not None:
+            departments_added.append(dept_obj.name)
+        department = dept_obj.name if dept_obj is not None else None
 
         level_raw = _cell("level")
         level_val: int | None = None
@@ -1782,11 +1915,11 @@ async def upload_students_excel(
         is_additional_role=is_additional_role,
         action="TUTOR_UPLOAD_STUDENTS",
         target=f"course:{course.id}",
-        detail=f"Uploaded students: added={added}, skipped={skipped}",
+        detail=f"Uploaded students: added={added}, skipped={skipped}, departments_added={len(departments_added)}",
         request=request,
     )
     db.commit()
-    return {"added": added, "skipped": skipped}
+    return {"added": added, "skipped": skipped, "departments_added": departments_added}
 
 
 @router.put("/courses/{course_id}/students/{student_id}")
@@ -2040,7 +2173,11 @@ def _semester_label(db: Session, semester_id: int) -> str:
     if sem is None:
         return ""
     sess = db.get(AcademicSession, sem.session_id)
-    return f"{sess.name} - {sem.name}" if sess else sem.name
+    p_name = sem.name or ""
+    p_lower = p_name.lower()
+    if "semester" not in p_lower and "term" not in p_lower:
+        p_name = f"{p_name} {period_label(get_period_type(db))}".strip()
+    return f"{sess.name} - {p_name}" if sess else p_name
 
 
 @router.get("/exams/{exam_id}/results")

@@ -219,7 +219,10 @@ function openUploadStudentsModal() {
               `/api/tutor/courses/${selectedCourseId}/students/upload-excel${buildQuery({ account_id: accountId })}`,
               { method: "POST", body: fd }
             );
-            showToast(`Added ${res.added} student(s), skipped ${res.skipped}.`, "success");
+            const addedDepts = Array.isArray(res.departments_added) ? res.departments_added : [];
+            const deptNote =
+              addedDepts.length > 0 ? ` New department(s) added: ${addedDepts.join(", ")}.` : "";
+            showToast(`Added ${res.added} student(s), skipped ${res.skipped}.${deptNote}`, "success");
             close();
             await loadStudents();
           } catch (err) {
