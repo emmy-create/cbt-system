@@ -1,7 +1,7 @@
 # PROJECT_PLAN.md — Computer-Based Testing (CBT) System
 
 Working product name: **NEW HORIZONS CBT** (default only; the name and logo are set per institution at first run).
-Plan version: 1.2. Owner: Emmy. This file is the single source of truth. If a chat message conflicts with this file, ask the owner, then update this file.
+Plan version: 1.3 (where Section 17 differs from an earlier section, Section 17 wins). Owner: Emmy. This file is the single source of truth. If a chat message conflicts with this file, ask the owner, then update this file.
 
 ---
 
@@ -99,7 +99,7 @@ Use these tables (names may be adjusted for style, meaning must stay):
 - `courses`: id, semester_id, tutor_id (the account that owns it), code, title, department, registration_open (bool), created_at.
 - `students`: id, matric_number (unique, normalised: trimmed, upper-case), surname, other_names, department, level (100-500, optional).
 - `enrollments`: student_id, course_id (unique pair). The same student can be in many courses. Editing a matric number once fixes it everywhere.
-- `exams`: id, course_id, title, type (CA, Mid-term, Final, Quiz, Assignment), duration_minutes, total_marks, pass_mark (in marks, set by tutor), instructions, show_count (random subset size, blank = all), shuffle_questions, shuffle_options, allow_review, start_at, end_at, status (ACTIVE/INACTIVE).
+- `exams`: id, course_id, title, type (CA, Quiz, Assignment, Exam), duration_minutes, total_marks, pass_mark (in marks, set by tutor), instructions, show_count (random subset size, blank = all), shuffle_questions, shuffle_options, allow_review, start_at, end_at, status (ACTIVE/INACTIVE).
 - `questions`: id, exam_id, type (MULTIPLE_CHOICE/TRUE_FALSE), text, option_a..option_d, correct_option, marks (default 1, any number per question).
 - `exam_attempts`: id, exam_id, student_id (unique pair, so one attempt per student), status (IN_PROGRESS/PAUSED/SUBMITTED/AUTO_SUBMITTED), started_at, remaining_seconds, last_heartbeat_at, violation_count, ip_address, computer_name, question_order_json, option_order_json, score, percentage, grade, submitted_at.
 - `answers`: attempt_id, question_id, selected_option (stored as the original option key), saved_at. Unique pair.
@@ -296,7 +296,7 @@ Done when: server installs on a clean Windows PC with one installer, a licence f
 3. Students can be added as soon as a course exists (as in the original screens); an exam is not needed first.
 4. Cloud provider and cloud account for Phase 9 are not chosen yet.
 5. The owner confirms this software is his private property and that he can test it on his own. No old code or real data is reused. NEW HORIZONS stays an editable default name.
-6. Results download layout: the owner will supply a sample file; the exporter must be easy to change.
+6. Results download layout: supplied; see Section 17, Fix 3.
 7. Reference screenshots: only sanitised copies, and only those needed for the phase being built.
 
 ---
@@ -308,3 +308,33 @@ Done when: server installs on a clean Windows PC with one installer, a licence f
 - v1.2: Data is separated per session and semester; transfers have two modes (Additional Role box for an existing tutor, records become the account of an empty new tutor); password change is optional everywhere; ownership note updated.
 - v1.1: Student login by matric number only (no exam code); one-time release codes replace any fixed PIN; sessions now contain semesters; suspended tutors can be archived; transferred workspaces; collector matches the upload format; results export layout to be supplied.
 - v1.0: First blueprint from the owner's 113 rules, screenshots and corrections (server-only answer saving, three-violation rule, network button, branding setup wizard).
+- v1.3 (Fix 2 to Fix 4): requirements recorded in Section 17.
+
+---
+
+## 17. Version 1.3 requirements
+
+### Fix 1 - UI and flow
+- Root goes straight to login. Admin has a logout button. New tutors see real empty states (dev account tutor2@cbt.com has no data).
+- Tutor profile: email, department and role are read-only; only name and phone can change.
+- Accent stripe on every card. Exam types CA, Quiz, Assignment, Exam with matching Start buttons. Exam form shows Session and Semester.
+- Matric is upper-cased. Registration notice: "Please check your details carefully. Students or instructor cannot edit wrong Matric number after submitting". Admin has a master registration ON/OFF switch.
+
+### Fix 2 - Departments, course claiming, Semester or Term
+- Department drop-down from a list that admin and tutors can add to.
+- Admin can create courses; once a tutor picks one, no other tutor can. Tutors can create their own. No duplicate course codes.
+- Setting: Semester (universities) or Term (secondary schools: First, Second, Third).
+
+### Fix 3 - Admin reports and results export
+- Admin Reports page by session and semester/term: enrolled, took the exam, did not take it, with an Excel download. No questions shown.
+- Single assessment workbook: sheets "Results" and "Summary". Results columns: Rank, Matric Number, Full Name, Department, Score, Out Of, Percentage (%), Grade, Passed, Status, Submitted At. Absentees last, Status ABSENT.
+- Combined workbook: one sheet per assessment, a "Combined" sheet and a "Summary" sheet. Combined total is the sum of marks; combined pass mark is the sum of pass marks.
+- File names: "COURSE CODE - Course Title - CA.xlsx", "... - EXAM.xlsx" or "... - CA & EXAM.xlsx".
+- Grades: A 70+, B 60-69, C 50-59, D 40-49, F below 40.
+- Real result files are never stored in the repository.
+
+### Fix 4 - Owner Access
+- Hidden card in Settings (click the Settings heading 5 times), protected by the owner's own changeable password. It opens Licence and Institution Branding and has a Close button.
+- School name and logo are inside the signed licence. A school admin cannot change them; re-entering the original licence restores them.
+- The owner password is first set, and later reset, only with a signed file from the owner's licence tool. No default password, no backdoor.
+- The unlicensed or expired screen still shows the machine ID and accepts a signed licence file.

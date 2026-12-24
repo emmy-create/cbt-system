@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <div id="reports-alert" class="alert hidden" role="alert"></div>
+
+    <div class="stat-grid" id="reports-totals-grid"></div>
+
+    <section class="panel" style="margin-top: 16px;">
+      <div class="panel__header">
+        <h2 class="panel__title">
+          Assessment Participation
+          <span class="panel__count" id="reports-count">(0)</span>
+        </h2>
+        <div class="panel__actions">
+          <button type="button" class="btn btn--outline btn--sm" id="btn-refresh-reports">Refresh</button>
+          <button type="button" class="btn btn--success btn--sm" id="btn-download-report">Download Excel</button>
+        </div>
+      </div>
+
+      <div class="panel__toolbar" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+        <select id="filter-session" class="input input--plain" style="max-width:220px;" aria-label="Filter by session">
+          <option value="">All Sessions</option>
+        </select>
+        <select id="filter-period" class="input input--plain" style="max-width:220px;" aria-label="Filter by period">
+          <option value="">All Semesters</option>
+        </select>
+        <span class="text-muted" id="reports-filter-note" style="font-size:0.88rem;">
+          Click any row to view students who did not take the assessment.
+        </span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Session / <span id="col-period-label">Semester</span></th>
+              <th>Course</th>
+              <th>Assessment</th>
+              <th>Tutor</th>
+              <th style="text-align:right;">Enrolled</th>
+              <th style="text-align:right;">Took It</th>
+              <th style="text-align:right;">Did Not Take It</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="reports-tbody">
+            <tr><td colspan="8" class="empty-state">Loading reports...</td></tr>
+          </tbody>
+          <tfoot id="reports-tfoot"></tfoot>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/assets/js/admin-reports.js"></script>
+</body>
+</html>

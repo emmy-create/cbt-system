@@ -50,11 +50,16 @@ from server.app.models import (
     TutorSemester,
     User,
 )
+from server.app.exam_engine import load_grade_scale
 from server.app.results_export import (
     ExportExamBlock,
     ExportStudentRow,
+    build_content_disposition,
+    build_export_filename,
+    compute_grade,
     export_course_all_exams_xlsx,
     export_single_exam_xlsx,
+    format_local_datetime,
     order_rows_absentees_last,
 )
 from server.app.security import (
@@ -2120,6 +2125,7 @@ def _build_exam_result_rows(
         a.student_id: a
         for a in db.scalars(select(ExamAttempt).where(ExamAttempt.exam_id == exam.id)).all()
     }
+    grade_scale = load_grade_scale(db)
 
     rows: list[ExportStudentRow] = []
     for s in students:
@@ -2135,6 +2141,7 @@ def _build_exam_result_rows(
                 if exam.total_marks > 0
                 else 0.0
             )
+            grade_val = attempt.grade or compute_grade(pct_val, grade_scale)
             result_status = "PASSED" if score_val >= exam.pass_mark else "FAILED"
             rows.append(
                 ExportStudentRow(
@@ -2145,9 +2152,28 @@ def _build_exam_result_rows(
                     wrote_exam=True,
                     score=score_val,
                     percentage=pct_val,
-                    grade=attempt.grade,
+                    grade=grade_val,
                     result_status=result_status,
-                    submitted_at=_iso(attempt.submitted_at),
+                    submitted_at=format_local_datetime(attempt.submitted_at),
+                    attempt_status=(attempt.status or "SUBMITTED").lower(),
+                    submitted_sort_key=_iso(attempt.submitted_at) or "",
+                )
+            )
+        elif attempt is not None:
+            rows.append(
+                ExportStudentRow(
+                    matric_number=s.matric_number,
+                    full_name=_full_name(s),
+                    department=s.department,
+                    level=s.level,
+                    wrote_exam=False,
+                    score=None,
+                    percentage=None,
+                    grade=None,
+                    result_status=(attempt.status or "IN_PROGRESS").upper(),
+                    submitted_at=None,
+                    attempt_status=(attempt.status or "IN_PROGRESS").lower(),
+                    submitted_sort_key="",
                 )
             )
         else:
@@ -2163,6 +2189,8 @@ def _build_exam_result_rows(
                     grade=None,
                     result_status="ABSENT",
                     submitted_at=None,
+                    attempt_status="ABSENT",
+                    submitted_sort_key="",
                 )
             )
     return order_rows_absentees_last(rows)
@@ -2281,11 +2309,11 @@ def export_exam_results(
         semester_label=_semester_label(db, course.semester_id),
         exam=block,
     )
-    safe_code = re.sub(r"[^A-Za-z0-9_-]+", "_", course.code)
+    filename = build_export_filename(course.code, course.title, [exam.type])
     return Response(
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{safe_code}_exam_{exam.id}_results.xlsx"'},
+        headers={"Content-Disposition": build_content_disposition(filename)},
     )
 
 
@@ -2318,18 +2346,20 @@ def export_course_results(
         )
         for e in exams
     ]
+    grade_scale = load_grade_scale(db)
     data = export_course_all_exams_xlsx(
         institution_name=_institution_name(db),
         course_code=course.code,
         course_title=course.title,
         semester_label=_semester_label(db, course.semester_id),
         exams=blocks,
+        grade_scale=grade_scale,
     )
-    safe_code = re.sub(r"[^A-Za-z0-9_-]+", "_", course.code)
+    filename = build_export_filename(course.code, course.title, [e.type for e in exams])
     return Response(
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{safe_code}_all_results.xlsx"'},
+        headers={"Content-Disposition": build_content_disposition(filename)},
     )
 
 

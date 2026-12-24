@@ -20,6 +20,7 @@ const NAV_GROUPS = [
       { key: "courses", label: "Course Catalogue", href: "/admin/courses.html", icon: ICONS.clipboard },
       { key: "sessions", label: "Sessions & Semesters", href: "/admin/sessions.html", icon: ICONS.calendar },
       { key: "matric", label: "Matric Tools", href: "/admin/matric.html", icon: ICONS.idCard },
+      { key: "reports", label: "Reports", href: "/admin/reports.html", icon: ICONS.barChart || ICONS.clipboard },
       { key: "audit", label: "Audit Log", href: "/admin/audit.html", icon: ICONS.clipboard },
       { key: "network-assist", label: "Network Assist", href: "/admin/network-assist.html", icon: ICONS.shield || ICONS.lock },
     ],

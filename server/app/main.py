@@ -25,6 +25,7 @@ from server.app.exam_engine import ExamSessionManager
 from server.app.logging_setup import configure_logging
 from server.app.routes_admin import router as admin_router
 from server.app.routes_admin_manage import router as admin_manage_router
+from server.app.routes_admin_reports import router as admin_reports_router
 from server.app.routes_auth import LoginRateLimiter, router as auth_router
 from server.app.routes_backups import router as backups_router
 from server.app.routes_branding import router as branding_router
@@ -209,6 +210,7 @@ def create_app(
     application.include_router(auth_router)
     application.include_router(admin_router)
     application.include_router(admin_manage_router)
+    application.include_router(admin_reports_router)
     application.include_router(backups_router)
     application.include_router(licensing_router)
     application.include_router(tutor_router)
