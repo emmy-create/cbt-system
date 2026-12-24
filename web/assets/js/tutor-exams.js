@@ -135,7 +135,10 @@ function openExamModal(exam = null) {
     return;
   }
   const isEdit = Boolean(exam);
-  const typeOptions = ["CA", "Mid-term", "Final", "Quiz", "Assignment"];
+  const typeOptions = ["CA", "Quiz", "Assignment", "Exam"];
+  const selectedCourse = courses.find((c) => c.id === selectedCourseId) || null;
+  const sessionLabel = selectedCourse?.session_name || "—";
+  const semesterLabel = selectedCourse?.semester_name || "—";
 
   const warningHtml =
     isEdit && exam.in_session_count > 0
@@ -154,6 +157,14 @@ function openExamModal(exam = null) {
           <div class="field" style="grid-column: 1 / -1;">
             <label class="field__label" for="exam-title">Title</label>
             <input class="input" id="exam-title" type="text" value="${escapeHtml(exam?.title || "")}" placeholder="e.g. First CA Test" required>
+          </div>
+          <div class="field">
+            <label class="field__label" for="exam-session-ro">Session</label>
+            <input class="input" id="exam-session-ro" type="text" value="${escapeHtml(sessionLabel)}" readonly>
+          </div>
+          <div class="field">
+            <label class="field__label" for="exam-semester-ro">Semester</label>
+            <input class="input" id="exam-semester-ro" type="text" value="${escapeHtml(semesterLabel)}" readonly>
           </div>
           <div class="field">
             <label class="field__label" for="exam-type">Type</label>

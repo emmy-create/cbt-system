@@ -571,12 +571,23 @@
 
 /* ---------- Panel / Section Cards ---------- */
 .panel {
+  --card-accent: var(--accent-navy);
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
+  border-left: var(--card-stripe-width) solid var(--card-accent);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card-sm);
   margin-bottom: var(--space-6);
   overflow: hidden;
+}
+
+.input:disabled,
+.input[readonly],
+.select:disabled,
+.textarea:disabled {
+  background-color: var(--surface-muted);
+  color: var(--text-muted);
+  cursor: not-allowed;
 }
 
 .panel__header {

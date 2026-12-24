@@ -407,8 +407,9 @@ async function openSubmitDialog() {
     return;
   }
 
+  const typeLabel = (examState && examState.exam_type) || "Exam";
   const confirmed = await confirmDialog({
-    title: "Submit Exam?",
+    title: `Submit ${typeLabel}?`,
     message: `You have answered ${summary.answered_count} of ${summary.total_questions} questions. ${summary.unanswered_count} left unanswered.`,
     confirmLabel: "Submit Now",
     cancelLabel: "Review More",
@@ -475,11 +476,15 @@ async function init() {
     }
 
     examState = data;
+    const typeLabel = data.exam_type || "Exam";
     nameEl.textContent = data.student_name;
     matricEl.textContent = data.matric_number;
-    titleEl.textContent = data.exam_title;
-    metaEl.textContent = `${data.exam_type} · ${data.duration_minutes} min`;
-    document.title = `${data.exam_title} | CBT Exam`;
+    titleEl.textContent = `${typeLabel} — ${data.exam_title}`;
+    metaEl.textContent = `${typeLabel} · ${data.duration_minutes} min`;
+    document.title = `${typeLabel}: ${data.exam_title} | CBT`;
+    if (btnOpenSubmit) {
+      btnOpenSubmit.textContent = `Submit ${typeLabel}`;
+    }
 
     confirmedAnswers.clear();
     Object.entries(data.answers || {}).forEach(([qid, optKey]) => {

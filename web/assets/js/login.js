@@ -40,6 +40,22 @@ function selectTab(mode) {
 tabStudent.addEventListener("click", () => selectTab("student"));
 tabStaff.addEventListener("click", () => selectTab("staff"));
 
+const studentMatricInput = document.getElementById("student-matric");
+if (studentMatricInput) {
+  studentMatricInput.addEventListener("input", () => {
+    const pos = studentMatricInput.selectionStart;
+    const upper = studentMatricInput.value.toUpperCase();
+    if (studentMatricInput.value !== upper) {
+      studentMatricInput.value = upper;
+      try {
+        studentMatricInput.setSelectionRange(pos, pos);
+      } catch (_err) {
+        // Ignore selection errors on unsupported input types.
+      }
+    }
+  });
+}
+
 formStudent.addEventListener("submit", async (event) => {
   event.preventDefault();
   setAlert(alertEl, "");
@@ -129,6 +145,11 @@ async function init() {
   const branding = await loadBranding();
   document.title = `Login | ${branding.institution_name} CBT`;
   renderLogo(branding);
+
+  const collectorLinkWrap = document.getElementById("collector-link-wrap");
+  if (collectorLinkWrap && branding.registration_enabled === false) {
+    collectorLinkWrap.classList.add("hidden");
+  }
 
   try {
     const setup = await apiRequest("/api/setup/status", { auth: false, redirectOn401: false });

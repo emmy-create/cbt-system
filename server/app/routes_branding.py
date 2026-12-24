@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -121,6 +122,7 @@ def _serialize_branding(inst: InstitutionSettings | None, settings: Settings) ->
             "primary_colour": DEFAULT_PRIMARY_COLOUR,
             "accent_colour": DEFAULT_ACCENT_COLOUR,
             "setup_complete": False,
+            "registration_enabled": True,
         }
 
     has_logo = False
@@ -134,6 +136,7 @@ def _serialize_branding(inst: InstitutionSettings | None, settings: Settings) ->
         "primary_colour": inst.primary_colour or DEFAULT_PRIMARY_COLOUR,
         "accent_colour": inst.accent_colour or DEFAULT_ACCENT_COLOUR,
         "setup_complete": bool(inst.setup_complete),
+        "registration_enabled": bool(inst.registration_enabled),
     }
 
 
@@ -385,3 +388,55 @@ async def update_branding(
 
     logger.info("Branding updated by admin_id=%s fields=%s", admin.id, ",".join(changed_fields))
     return _serialize_branding(inst, settings)
+
+
+class RegistrationSettingPayload(BaseModel):
+    registration_enabled: bool
+
+
+@router.get("/api/admin/registration-setting")
+def get_registration_setting(
+    _admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    """Admin-only endpoint returning the student registration master switch."""
+    inst = db.scalar(select(InstitutionSettings).limit(1))
+    enabled = True if inst is None else bool(inst.registration_enabled)
+    return {"registration_enabled": enabled}
+
+
+@router.post("/api/admin/registration-setting")
+def update_registration_setting(
+    payload: RegistrationSettingPayload,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    """Admin-only endpoint toggling the student registration master switch with audit log."""
+    inst = db.scalar(select(InstitutionSettings).limit(1))
+    if inst is None:
+        inst = InstitutionSettings(
+            name=DEFAULT_INSTITUTION_NAME,
+            primary_colour=DEFAULT_PRIMARY_COLOUR,
+            accent_colour=DEFAULT_ACCENT_COLOUR,
+            setup_complete=True,
+            release_secret=secrets.token_hex(32),
+            registration_enabled=payload.registration_enabled,
+        )
+        old_val = True
+        db.add(inst)
+    else:
+        old_val = bool(inst.registration_enabled)
+        inst.registration_enabled = payload.registration_enabled
+
+    new_val = bool(inst.registration_enabled)
+    record_audit(
+        db,
+        user_id=admin.id,
+        action="REGISTRATION_SETTING_UPDATED",
+        target="institution_settings",
+        detail=f"registration_enabled changed from {old_val} to {new_val}",
+        ip=get_client_ip(request),
+    )
+    db.commit()
+    return {"registration_enabled": new_val}

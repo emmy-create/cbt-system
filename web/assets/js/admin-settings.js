@@ -44,6 +44,7 @@ async function init() {
 
   await loadLicencePanel();
   bindLicenceEvents();
+  await loadRegistrationSetting();
 
   // Fill branding form
   const nameInput = document.getElementById("brand-name-input");
@@ -139,6 +140,56 @@ async function init() {
       setAlert(alertEl, err.message, "error");
     } finally {
       btn.disabled = false;
+    }
+  });
+}
+
+function renderRegistrationSetting(enabled) {
+  const toggle = document.getElementById("toggle-registration-enabled");
+  const label = document.getElementById("toggle-registration-label");
+  const badge = document.getElementById("reg-status-badge");
+  if (!toggle) return;
+  const isOn = Boolean(enabled);
+  toggle.checked = isOn;
+  if (label) label.textContent = isOn ? "ON" : "OFF";
+  if (badge) {
+    badge.textContent = isOn ? "ON" : "OFF";
+    badge.className = `badge ${isOn ? "badge--active" : "badge--archived"}`;
+  }
+}
+
+async function loadRegistrationSetting() {
+  const toggle = document.getElementById("toggle-registration-enabled");
+  const alertEl = document.getElementById("reg-alert");
+  if (!toggle) return;
+  try {
+    const res = await apiRequest("/api/admin/registration-setting");
+    renderRegistrationSetting(res.registration_enabled);
+  } catch (err) {
+    setAlert(alertEl, err.message, "error");
+  }
+
+  toggle.addEventListener("change", async () => {
+    const desired = toggle.checked;
+    setAlert(alertEl, "");
+    toggle.disabled = true;
+    try {
+      const updated = await apiRequest("/api/admin/registration-setting", {
+        method: "POST",
+        body: { registration_enabled: desired },
+      });
+      renderRegistrationSetting(updated.registration_enabled);
+      showToast(
+        updated.registration_enabled
+          ? "Student registration turned ON."
+          : "Student registration turned OFF.",
+        "success"
+      );
+    } catch (err) {
+      renderRegistrationSetting(!desired);
+      setAlert(alertEl, err.message, "error");
+    } finally {
+      toggle.disabled = false;
     }
   });
 }

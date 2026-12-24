@@ -1,15 +1,18 @@
 """SQLAlchemy database engine, session helper, and schema initialisation."""
 
 from collections.abc import Generator
+from datetime import datetime, timezone
+from pathlib import Path
+import sqlite3
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from server.app.config import Settings, get_settings
 
 
-CURRENT_SCHEMA_VERSION = 1
+CURRENT_SCHEMA_VERSION = 2
 
 
 class Base(DeclarativeBase):
@@ -55,13 +58,71 @@ engine = create_db_engine()
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
 
 
+def _backup_sqlite_before_migration(active_engine: Engine) -> None:
+    """Create a safety SQLite backup before migrating legacy exam types."""
+    db_file = active_engine.url.database
+    if not db_file or db_file == ":memory:":
+        return
+    src_path = Path(db_file)
+    if not src_path.is_file():
+        return
+    backups_dir = src_path.resolve().parent.parent / "backups"
+    backups_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    dst_path = backups_dir / f"pre_v13_migration_{stamp}.db"
+    src_conn = sqlite3.connect(str(src_path))
+    try:
+        dst_conn = sqlite3.connect(str(dst_path))
+        try:
+            src_conn.backup(dst_conn)
+        finally:
+            dst_conn.close()
+    finally:
+        src_conn.close()
+
+
+def _apply_migrations(active_engine: Engine) -> None:
+    """Apply lightweight idempotent schema & data migrations for v1.3."""
+    inspector = inspect(active_engine)
+    if "institution_settings" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("institution_settings")}
+        if "registration_enabled" not in cols:
+            with active_engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "ALTER TABLE institution_settings "
+                        "ADD COLUMN registration_enabled BOOLEAN NOT NULL DEFAULT 1"
+                    )
+                )
+
+    if "exams" in inspector.get_table_names():
+        legacy_types = ("Mid-term", "Midterm", "MIDTERM", "MID-TERM", "Final", "FINAL")
+        with active_engine.begin() as conn:
+            count = conn.execute(
+                text(
+                    "SELECT COUNT(*) FROM exams WHERE type IN "
+                    "('Mid-term', 'Midterm', 'MIDTERM', 'MID-TERM', 'Final', 'FINAL')"
+                )
+            ).scalar()
+            if count and count > 0:
+                if active_engine.url.get_backend_name() == "sqlite":
+                    _backup_sqlite_before_migration(active_engine)
+                conn.execute(
+                    text(
+                        "UPDATE exams SET type = 'Exam' WHERE type IN "
+                        "('Mid-term', 'Midterm', 'MIDTERM', 'MID-TERM', 'Final', 'FINAL')"
+                    )
+                )
+
+
 def init_db(target_engine: Engine | None = None) -> int:
-    """Create all database tables and record the current schema version."""
+    """Create all database tables, run migrations, and record the current schema version."""
     import server.app.models  # noqa: F401  # Register all ORM models on Base.metadata
     from server.app.models import SchemaVersion
 
     active_engine = target_engine or engine
     Base.metadata.create_all(bind=active_engine)
+    _apply_migrations(active_engine)
 
     with Session(active_engine) as session:
         existing = session.get(SchemaVersion, CURRENT_SCHEMA_VERSION)
@@ -69,7 +130,7 @@ def init_db(target_engine: Engine | None = None) -> int:
             session.add(
                 SchemaVersion(
                     version=CURRENT_SCHEMA_VERSION,
-                    description="Initial CBT System schema (Phase 1A)",
+                    description="Version 1.3: registration_enabled switch and Exam type migration",
                 )
             )
             session.commit()

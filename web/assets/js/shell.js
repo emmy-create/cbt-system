@@ -18,7 +18,6 @@ const NAV_GROUPS = [
       { key: "tutors", label: "Tutors", href: "/admin/tutors.html", icon: ICONS.users, badgeId: "nav-tutors-count" },
       { key: "sessions", label: "Sessions & Semesters", href: "/admin/sessions.html", icon: ICONS.calendar },
       { key: "matric", label: "Matric Tools", href: "/admin/matric.html", icon: ICONS.idCard },
-      { key: "collector", label: "Student Collector", href: "/collector/index.html", icon: ICONS.graduation },
       { key: "audit", label: "Audit Log", href: "/admin/audit.html", icon: ICONS.clipboard },
       { key: "network-assist", label: "Network Assist", href: "/admin/network-assist.html", icon: ICONS.shield || ICONS.lock },
     ],

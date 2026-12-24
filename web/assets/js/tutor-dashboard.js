@@ -138,7 +138,7 @@ function renderCourses(courses) {
 
   if (!courses.length) {
     promptEl.classList.remove("hidden");
-    grid.innerHTML = `<div class="empty-state">No courses created for this semester yet.</div>`;
+    grid.innerHTML = `<div class="empty-state">No courses yet. Create your first course.</div>`;
     return;
   }
 
