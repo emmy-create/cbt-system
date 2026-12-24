@@ -1,20 +1,13 @@
-// Admin Settings page controller: change own password & update branding.
+// Admin Settings page controller: change own password, colours, period mode, registration switch,
+// and hidden Owner Access unlock card (revealed by clicking the Settings heading 5 times).
 
 import { apiRequest } from "./api.js";
 import { setStoredUser } from "./auth.js";
-import { applyBrandingTokens, brandLogoUrl, getLogoInitials } from "./branding.js";
-import { initAdminShell, renderAdminLicenceBanner, updateSidebarLogo } from "./shell.js";
-import { escapeHtml, ICONS, setAlert, showToast } from "./ui.js";
+import { applyBrandingTokens } from "./branding.js";
+import { initAdminShell } from "./shell.js";
+import { ICONS, setAlert, showToast } from "./ui.js";
 
-function renderLogoPreview(branding) {
-  const slot = document.getElementById("brand-logo-preview-slot");
-  const src = brandLogoUrl(branding);
-  if (src) {
-    slot.innerHTML = `<img class="logo-preview__img" src="${escapeHtml(src)}" alt="Institution logo">`;
-  } else {
-    slot.innerHTML = `<div class="auth-logo-fallback" style="margin:0;width:52px;height:52px;font-size:1.05rem;">${escapeHtml(getLogoInitials(branding.institution_name))}</div>`;
-  }
-}
+const OWNER_TOKEN_KEY = "cbt_owner_token";
 
 function linkColourPair(picker, text) {
   picker.addEventListener("input", () => {
@@ -27,11 +20,195 @@ function linkColourPair(picker, text) {
   });
 }
 
+async function copyText(inputEl) {
+  const value = (inputEl?.value || "").trim();
+  if (!value) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    showToast("Machine ID copied.", "success");
+  } catch (_err) {
+    inputEl.select();
+    document.execCommand("copy");
+    showToast("Machine ID copied.", "success");
+  }
+}
+
+async function loadOwnerStatus() {
+  const alertEl = document.getElementById("owner-alert");
+  const loginForm = document.getElementById("form-owner-login");
+  const resetForm = document.getElementById("form-owner-reset");
+  const backBtn = document.getElementById("btn-back-to-owner-login");
+  const machineInput = document.getElementById("owner-reset-machine-id");
+  const lockHint = document.getElementById("owner-lock-hint");
+
+  setAlert(alertEl, "");
+  try {
+    const status = await apiRequest("/api/owner/status");
+    if (machineInput) machineInput.value = status.machine_id || "";
+
+    if (status.session_active && sessionStorage.getItem(OWNER_TOKEN_KEY)) {
+      window.location.href = "/admin/owner.html";
+      return;
+    }
+
+    if (!status.configured) {
+      loginForm.classList.add("hidden");
+      resetForm.classList.remove("hidden");
+      if (backBtn) backBtn.classList.add("hidden");
+      setAlert(
+        alertEl,
+        "Owner password is not set up yet. Upload a signed owner-reset file from the licence tool to create it.",
+        "info"
+      );
+      return;
+    }
+
+    resetForm.classList.add("hidden");
+    loginForm.classList.remove("hidden");
+    if (backBtn) backBtn.classList.remove("hidden");
+
+    if (status.locked) {
+      setAlert(
+        alertEl,
+        "Owner Access is temporarily locked due to too many failed attempts. Try again later or use a signed reset file.",
+        "error"
+      );
+    } else if (lockHint) {
+      lockHint.textContent = `Minimum 9 characters. ${status.remaining_attempts} attempt(s) remaining before 15-minute lockout.`;
+    }
+  } catch (err) {
+    setAlert(alertEl, err.message, "error");
+  }
+}
+
+function bindOwnerCard() {
+  const card = document.getElementById("owner-access-card");
+  const heading = document.querySelector("h1.topbar__title");
+  if (!card || !heading) return;
+
+  let clickCount = 0;
+  let clickTimer = null;
+
+  heading.addEventListener("click", async () => {
+    clickCount += 1;
+    if (clickTimer) clearTimeout(clickTimer);
+    clickTimer = setTimeout(() => {
+      clickCount = 0;
+    }, 3000);
+
+    if (clickCount >= 5) {
+      clickCount = 0;
+      if (clickTimer) clearTimeout(clickTimer);
+      card.classList.remove("hidden");
+      await loadOwnerStatus();
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+
+  document.getElementById("btn-hide-owner-card")?.addEventListener("click", () => {
+    card.classList.add("hidden");
+    setAlert(document.getElementById("owner-alert"), "");
+  });
+
+  document.getElementById("btn-show-owner-reset")?.addEventListener("click", () => {
+    document.getElementById("form-owner-login").classList.add("hidden");
+    document.getElementById("form-owner-reset").classList.remove("hidden");
+    document.getElementById("btn-back-to-owner-login").classList.remove("hidden");
+    setAlert(document.getElementById("owner-alert"), "");
+  });
+
+  document.getElementById("btn-back-to-owner-login")?.addEventListener("click", () => {
+    document.getElementById("form-owner-reset").classList.add("hidden");
+    document.getElementById("form-owner-login").classList.remove("hidden");
+    setAlert(document.getElementById("owner-alert"), "");
+  });
+
+  document.getElementById("btn-copy-owner-machine-id")?.addEventListener("click", () => {
+    copyText(document.getElementById("owner-reset-machine-id"));
+  });
+
+  document.getElementById("form-owner-login")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const alertEl = document.getElementById("owner-alert");
+    const pwInput = document.getElementById("owner-password-input");
+    const password = pwInput.value;
+    setAlert(alertEl, "");
+
+    if (!password) {
+      setAlert(alertEl, "Please enter the owner password.", "error");
+      return;
+    }
+
+    const btn = document.getElementById("btn-owner-unlock");
+    btn.disabled = true;
+    try {
+      const res = await apiRequest("/api/owner/login", {
+        method: "POST",
+        body: { password },
+      });
+      pwInput.value = "";
+      sessionStorage.setItem(OWNER_TOKEN_KEY, res.owner_token);
+      window.location.href = "/admin/owner.html";
+    } catch (err) {
+      pwInput.value = "";
+      setAlert(alertEl, err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById("form-owner-reset")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const alertEl = document.getElementById("owner-alert");
+    const fileInput = document.getElementById("owner-reset-file");
+    const newPw = document.getElementById("owner-reset-new-pw").value;
+    const confirmPw = document.getElementById("owner-reset-confirm-pw").value;
+    setAlert(alertEl, "");
+
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) {
+      setAlert(alertEl, "Please select a signed .reset or .json file.", "error");
+      return;
+    }
+    if (newPw.length < 9) {
+      setAlert(alertEl, "Owner password must be at least 9 characters long.", "error");
+      return;
+    }
+    if (newPw !== confirmPw) {
+      setAlert(alertEl, "New owner password and confirmation do not match.", "error");
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append("reset_file", file);
+    fd.append("new_password", newPw);
+
+    const btn = document.getElementById("btn-owner-reset-submit");
+    btn.disabled = true;
+    try {
+      const res = await apiRequest("/api/owner/reset", {
+        method: "POST",
+        body: fd,
+      });
+      fileInput.value = "";
+      document.getElementById("owner-reset-new-pw").value = "";
+      document.getElementById("owner-reset-confirm-pw").value = "";
+      await loadOwnerStatus();
+      setAlert(alertEl, res.message || "Owner password has been set.", "success");
+      showToast("Owner password set.", "success");
+    } catch (err) {
+      setAlert(alertEl, err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
 async function init() {
   const ctx = await initAdminShell({
     active: "settings",
     title: "Settings",
-    subtitle: "Account security and institution branding",
+    subtitle: "Account security and institution preferences",
   });
   if (!ctx) return;
 
@@ -39,27 +216,23 @@ async function init() {
   document.getElementById("icon-lock").innerHTML = ICONS.lock;
   document.getElementById("icon-palette").innerHTML = ICONS.palette;
   document.getElementById("icon-cloud").innerHTML = ICONS.cloud;
-  const licIcon = document.getElementById("icon-licence");
-  if (licIcon) licIcon.innerHTML = ICONS.shield || ICONS.lock;
+  const ownerIcon = document.getElementById("icon-owner-shield");
+  if (ownerIcon) ownerIcon.innerHTML = ICONS.shield || ICONS.lock;
 
-  await loadLicencePanel();
-  bindLicenceEvents();
+  bindOwnerCard();
   await loadRegistrationSetting();
   await loadPeriodSetting();
 
-  // Fill branding form
-  const nameInput = document.getElementById("brand-name-input");
+  // Fill colours form
   const primaryInput = document.getElementById("brand-primary");
   const primaryPicker = document.getElementById("brand-primary-picker");
   const accentInput = document.getElementById("brand-accent");
   const accentPicker = document.getElementById("brand-accent-picker");
 
-  nameInput.value = branding.institution_name || "";
   primaryInput.value = branding.primary_colour || "#1d4ed8";
   if (/^#[0-9a-fA-F]{6}$/.test(primaryInput.value)) primaryPicker.value = primaryInput.value;
   accentInput.value = branding.accent_colour || "#ffffff";
   if (/^#[0-9a-fA-F]{6}$/.test(accentInput.value)) accentPicker.value = accentInput.value;
-  renderLogoPreview(branding);
 
   linkColourPair(primaryPicker, primaryInput);
   linkColourPair(accentPicker, accentInput);
@@ -108,20 +281,15 @@ async function init() {
     }
   });
 
-  // Save branding handler
+  // Save theme colours only (school name and logo are locked to the signed licence)
   document.getElementById("form-branding").addEventListener("submit", async (e) => {
     e.preventDefault();
     const alertEl = document.getElementById("brand-alert");
     setAlert(alertEl, "");
 
     const fd = new FormData();
-    fd.append("institution_name", nameInput.value.trim());
     fd.append("primary_colour", primaryInput.value.trim());
     fd.append("accent_colour", accentInput.value.trim());
-    const fileInput = document.getElementById("brand-logo-file");
-    if (fileInput.files && fileInput.files[0]) {
-      fd.append("logo", fileInput.files[0]);
-    }
 
     const btn = document.getElementById("btn-save-branding");
     btn.disabled = true;
@@ -131,12 +299,8 @@ async function init() {
         body: fd,
       });
       applyBrandingTokens(updated);
-      updateSidebarLogo(updated);
-      renderLogoPreview(updated);
-      document.title = `Settings | ${updated.institution_name} CBT`;
-      fileInput.value = "";
-      setAlert(alertEl, "Branding saved and applied.", "success");
-      showToast("Branding updated.", "success");
+      setAlert(alertEl, "Theme colours saved and applied.", "success");
+      showToast("Theme colours updated.", "success");
     } catch (err) {
       setAlert(alertEl, err.message, "error");
     } finally {
@@ -235,121 +399,6 @@ async function loadPeriodSetting() {
       btn.disabled = false;
     }
   });
-}
-
-function renderLicencePanel(lic) {
-  const badgeSlot = document.getElementById("licence-status-badge");
-  const alertEl = document.getElementById("licence-alert");
-  if (!badgeSlot) return;
-
-  let badgeClass = "badge--neutral";
-  if (lic.status === "VALID") badgeClass = "badge--success";
-  else if (lic.status === "EXPIRING_SOON") badgeClass = "badge--warning";
-  else badgeClass = "badge--danger";
-
-  badgeSlot.innerHTML = `<span class="badge ${badgeClass}">${escapeHtml(lic.status_label || lic.status)}</span>`;
-
-  document.getElementById("lic-customer").textContent = lic.customer_name || "—";
-  document.getElementById("lic-edition").textContent = lic.edition || "—";
-  if (lic.expiry_date) {
-    const suffix =
-      typeof lic.days_remaining === "number"
-        ? lic.days_remaining >= 0
-          ? ` (${lic.days_remaining} day${lic.days_remaining === 1 ? "" : "s"} left)`
-          : ` (expired ${Math.abs(lic.days_remaining)} day${Math.abs(lic.days_remaining) === 1 ? "" : "s"} ago)`
-        : "";
-    document.getElementById("lic-expiry").textContent = `${lic.expiry_date}${suffix}`;
-  } else {
-    document.getElementById("lic-expiry").textContent = lic.is_dev_licence ? "No expiry (dev mode)" : "—";
-  }
-
-  const maxT = lic.max_tutors != null ? lic.max_tutors : "Unlimited";
-  const maxS = lic.max_students != null ? lic.max_students : "Unlimited";
-  document.getElementById("lic-limits").textContent = `Tutors: ${maxT} · Students: ${maxS}`;
-  document.getElementById("lic-features").textContent =
-    Array.isArray(lic.features) && lic.features.length > 0 ? lic.features.join(", ") : "—";
-  document.getElementById("lic-machine-id").value = lic.machine_id || "";
-
-  if (!lic.allows_writes) {
-    setAlert(alertEl, lic.message, "error");
-  } else if (lic.warn_expiring) {
-    setAlert(alertEl, lic.message, "warning");
-  } else if (lic.is_dev_licence) {
-    setAlert(alertEl, lic.message, "info");
-  } else {
-    setAlert(alertEl, "");
-  }
-}
-
-async function loadLicencePanel() {
-  try {
-    const lic = await apiRequest("/api/licence/status");
-    renderLicencePanel(lic);
-  } catch (err) {
-    setAlert(document.getElementById("licence-alert"), err.message, "error");
-  }
-}
-
-function bindLicenceEvents() {
-  const copyBtn = document.getElementById("btn-copy-machine-id");
-  const machineInput = document.getElementById("lic-machine-id");
-  if (copyBtn && machineInput) {
-    copyBtn.addEventListener("click", async () => {
-      const value = machineInput.value.trim();
-      if (!value) return;
-      try {
-        await navigator.clipboard.writeText(value);
-        showToast("Machine ID copied.", "success");
-      } catch (_err) {
-        machineInput.select();
-        document.execCommand("copy");
-        showToast("Machine ID copied.", "success");
-      }
-    });
-  }
-
-  const form = document.getElementById("form-upload-licence");
-  if (form) {
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const alertEl = document.getElementById("licence-alert");
-      const fileInput = document.getElementById("lic-file-input");
-      const file = fileInput.files && fileInput.files[0];
-      if (!file) {
-        setAlert(alertEl, "Please choose a .lic or .json licence file.", "error");
-        return;
-      }
-      const lowerName = file.name.toLowerCase();
-      if (!lowerName.endsWith(".lic") && !lowerName.endsWith(".json")) {
-        setAlert(alertEl, "Only .lic or .json licence files are allowed.", "error");
-        return;
-      }
-      if (file.size > 64 * 1024) {
-        setAlert(alertEl, "Licence file is too large (maximum 64 KB).", "error");
-        return;
-      }
-
-      const fd = new FormData();
-      fd.append("file", file);
-      const btn = document.getElementById("btn-upload-licence");
-      btn.disabled = true;
-      try {
-        const updated = await apiRequest("/api/licence/upload", {
-          method: "POST",
-          body: fd,
-        });
-        fileInput.value = "";
-        renderLicencePanel(updated);
-        await renderAdminLicenceBanner("settings");
-        setAlert(alertEl, "Licence uploaded and activated.", "success");
-        showToast("Licence activated.", "success");
-      } catch (err) {
-        setAlert(alertEl, err.message, "error");
-      } finally {
-        btn.disabled = false;
-      }
-    });
-  }
 }
 
 init();

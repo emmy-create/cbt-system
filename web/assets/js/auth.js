@@ -23,6 +23,7 @@ export function setStoredUser(user) {
 }
 
 export function clearSession() {
+  sessionStorage.removeItem("cbt_owner_token");
   setToken("");
   setStoredUser(null);
 }
@@ -98,6 +99,13 @@ export async function logoutWithConfirm() {
     confirmClass: "btn--primary",
   });
   if (!confirmed) return;
+  try {
+    if (getToken()) {
+      await apiRequest("/api/owner/close", { method: "POST", redirectOn401: false });
+    }
+  } catch (_err) {
+    // Ignore errors closing owner session during logout.
+  }
   clearSession();
   window.location.href = "/auth/login.html";
 }

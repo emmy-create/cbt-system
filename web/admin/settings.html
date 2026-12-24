@@ -9,6 +9,72 @@
 </head>
 <body>
   <div id="app-root">
+    <!-- Hidden Owner Access Card (revealed by clicking the Settings heading 5 times) -->
+    <section class="panel hidden" id="owner-access-card">
+      <div class="panel__header">
+        <h2 class="panel__title"><span id="icon-owner-shield"></span>Owner Access</h2>
+        <div class="panel__actions">
+          <button type="button" class="btn btn--outline btn--sm" id="btn-hide-owner-card">Hide</button>
+        </div>
+      </div>
+      <div class="panel__body">
+        <div id="owner-alert" class="alert hidden" role="alert"></div>
+        <p class="field__hint mb-4">
+          Protected area for Licence and Institution Branding. Automatically locks on Close, logout, or 10 idle minutes.
+        </p>
+
+        <!-- Unlock form (when owner password is configured) -->
+        <form id="form-owner-login" class="hidden" novalidate>
+          <div class="field">
+            <label class="field__label" for="owner-password-input">Owner Password</label>
+            <input
+              class="input"
+              type="password"
+              id="owner-password-input"
+              placeholder="Enter owner password"
+              autocomplete="off"
+              required
+            >
+            <span class="field__hint" id="owner-lock-hint">Minimum 9 characters. Locks for 15 minutes after 6 failed attempts.</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;">
+            <button type="submit" class="btn btn--primary" id="btn-owner-unlock">Unlock</button>
+            <button type="button" class="btn btn--outline" id="btn-show-owner-reset">Reset with signed file</button>
+          </div>
+        </form>
+
+        <!-- First-time setup / Reset form (requires signed owner-reset file) -->
+        <form id="form-owner-reset" class="hidden" novalidate>
+          <div class="field">
+            <label class="field__label" for="owner-reset-machine-id">This Server Machine ID</label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input class="input" type="text" id="owner-reset-machine-id" readonly style="flex:1;min-width:220px;font-family:monospace;">
+              <button type="button" class="btn btn--outline btn--sm" id="btn-copy-owner-machine-id">Copy</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="owner-reset-file">Signed Owner-Reset File (.reset or .json)</label>
+            <input class="input input--plain" type="file" id="owner-reset-file" accept=".reset,.json" required>
+            <span class="field__hint">Issued by the owner's licence tool for this machine ID (expires in 7 days, one-time use).</span>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label class="field__label" for="owner-reset-new-pw">New Owner Password</label>
+              <input class="input" type="password" id="owner-reset-new-pw" placeholder="Minimum 9 characters" autocomplete="new-password" required>
+            </div>
+            <div class="field">
+              <label class="field__label" for="owner-reset-confirm-pw">Confirm New Password</label>
+              <input class="input" type="password" id="owner-reset-confirm-pw" placeholder="Confirm password" autocomplete="new-password" required>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;">
+            <button type="submit" class="btn btn--primary" id="btn-owner-reset-submit">Set Owner Password</button>
+            <button type="button" class="btn btn--outline hidden" id="btn-back-to-owner-login">Back to password login</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <div class="settings-grid">
       <!-- Change Own Password -->
       <section class="panel">
@@ -37,19 +103,17 @@
         </div>
       </section>
 
-      <!-- Branding -->
+      <!-- Theme Colours (School name and logo are locked inside the signed licence) -->
       <section class="panel">
         <div class="panel__header">
-          <h2 class="panel__title"><span id="icon-palette"></span>Institution Branding</h2>
+          <h2 class="panel__title"><span id="icon-palette"></span>Theme Colours</h2>
         </div>
         <div class="panel__body">
           <div id="brand-alert" class="alert hidden" role="alert"></div>
+          <p class="field__hint mb-4">
+            School name and logo are locked to the signed licence and cannot be changed here.
+          </p>
           <form id="form-branding" novalidate>
-            <div class="field">
-              <label class="field__label" for="brand-name-input">Institution Name</label>
-              <input class="input" type="text" id="brand-name-input" placeholder="e.g. Example College" required>
-            </div>
-
             <div class="form-grid mb-4">
               <div class="field">
                 <label class="field__label" for="brand-primary">Primary Colour</label>
@@ -67,20 +131,8 @@
               </div>
             </div>
 
-            <div class="field">
-              <label class="field__label" for="brand-logo-file">Institution Logo</label>
-              <div class="logo-preview mb-3">
-                <div id="brand-logo-preview-slot"></div>
-                <div>
-                  <div style="font-size:0.86rem;font-weight:600;color:var(--color-navy);">Current Logo</div>
-                  <div class="field__hint">Upload PNG, JPG, or SVG (max 1 MB).</div>
-                </div>
-              </div>
-              <input class="input input--plain" type="file" id="brand-logo-file" accept=".png,.jpg,.jpeg,.svg">
-            </div>
-
             <button type="submit" class="btn btn--primary mt-2" id="btn-save-branding">
-              Save Branding
+              Save Colours
             </button>
           </form>
         </div>
@@ -139,59 +191,6 @@
             <span id="toggle-registration-label">ON</span>
           </label>
         </div>
-      </div>
-    </section>
-
-    <!-- Offline Licence -->
-    <section class="panel" id="licence">
-      <div class="panel__header">
-        <h2 class="panel__title"><span id="icon-licence"></span>Licence</h2>
-        <div class="panel__actions" id="licence-status-badge"></div>
-      </div>
-      <div class="panel__body">
-        <div id="licence-alert" class="alert hidden" role="alert"></div>
-
-        <div class="form-grid mb-4" id="licence-details">
-          <div class="field">
-            <label class="field__label">Customer</label>
-            <div class="input" style="background:var(--color-surface-alt);" id="lic-customer">&mdash;</div>
-          </div>
-          <div class="field">
-            <label class="field__label">Edition</label>
-            <div class="input" style="background:var(--color-surface-alt);" id="lic-edition">&mdash;</div>
-          </div>
-          <div class="field">
-            <label class="field__label">Expiry Date</label>
-            <div class="input" style="background:var(--color-surface-alt);" id="lic-expiry">&mdash;</div>
-          </div>
-          <div class="field">
-            <label class="field__label">Limits</label>
-            <div class="input" style="background:var(--color-surface-alt);" id="lic-limits">&mdash;</div>
-          </div>
-        </div>
-
-        <div class="field mb-4">
-          <label class="field__label">Features</label>
-          <div class="input" style="background:var(--color-surface-alt);" id="lic-features">&mdash;</div>
-        </div>
-
-        <div class="field mb-4">
-          <label class="field__label" for="lic-machine-id">Machine ID (send this for offline renewal)</label>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <input class="input" type="text" id="lic-machine-id" readonly style="flex:1;min-width:220px;font-family:monospace;">
-            <button type="button" class="btn btn--outline" id="btn-copy-machine-id">Copy</button>
-          </div>
-        </div>
-
-        <form id="form-upload-licence" novalidate>
-          <div class="field">
-            <label class="field__label" for="lic-file-input">Upload Signed Licence File (.lic or .json, max 64 KB)</label>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <input class="input input--plain" type="file" id="lic-file-input" accept=".lic,.json" style="flex:1;min-width:220px;">
-              <button type="submit" class="btn btn--primary" id="btn-upload-licence">Upload Licence</button>
-            </div>
-          </div>
-        </form>
       </div>
     </section>
 

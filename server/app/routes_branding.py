@@ -8,7 +8,7 @@ import re
 import secrets
 import xml.etree.ElementTree as ET
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -23,6 +23,7 @@ from server.app.catalog_helpers import (
 )
 from server.app.config import Settings
 from server.app.deps import get_client_ip, get_db, get_settings_dep, require_admin
+from server.app.licensing import get_licence_status
 from server.app.models import Department, InstitutionSettings, User
 from server.app.security import (
     hash_password,
@@ -120,29 +121,45 @@ async def _read_and_save_logo(logo: UploadFile, settings: Settings) -> str:
     return filename
 
 
-def _serialize_branding(inst: InstitutionSettings | None, settings: Settings) -> dict:
+def _serialize_branding(
+    inst: InstitutionSettings | None,
+    settings: Settings,
+    request: Request | None = None,
+) -> dict:
+    lic = get_licence_status(request) if request is not None else None
+    lic_has_name = bool(lic is not None and lic.allows_writes and lic.school_name)
+    lic_has_logo = bool(lic is not None and lic.allows_writes and lic.branded_logo_bytes is not None)
+    # Include EXPIRED / WRONG_MACHINE? Only trust verified (non-INVALID) signed licence branding.
+    if lic is not None and lic.status in {"VALID", "EXPIRING_SOON", "EXPIRED"}:
+        lic_has_name = bool(lic.school_name)
+        lic_has_logo = lic.branded_logo_bytes is not None
+
     if inst is None:
         return {
-            "institution_name": DEFAULT_INSTITUTION_NAME,
-            "logo_url": None,
+            "institution_name": (lic.school_name if lic_has_name and lic else None) or DEFAULT_INSTITUTION_NAME,
+            "logo_url": "/branding/logo" if lic_has_logo else None,
             "primary_colour": DEFAULT_PRIMARY_COLOUR,
             "accent_colour": DEFAULT_ACCENT_COLOUR,
             "setup_complete": False,
             "registration_enabled": True,
             "period_type": PERIOD_SEMESTER,
             "period_label": period_label(PERIOD_SEMESTER),
+            "branding_locked": True,
+            "branding_source": "licence" if (lic_has_name or lic_has_logo) else "locked",
         }
 
-    has_logo = False
+    has_db_logo = False
     if inst.logo_path:
         candidate = (settings.branding_dir / Path(inst.logo_path).name).resolve()
-        has_logo = candidate.is_file()
+        has_db_logo = candidate.is_file()
 
+    has_logo = lic_has_logo or has_db_logo
     active_period_type = (
         PERIOD_TERM if (getattr(inst, "period_type", None) or "").upper() == PERIOD_TERM else PERIOD_SEMESTER
     )
+    effective_name = (lic.school_name if lic_has_name and lic else None) or inst.name or DEFAULT_INSTITUTION_NAME
     return {
-        "institution_name": inst.name or DEFAULT_INSTITUTION_NAME,
+        "institution_name": effective_name,
         "logo_url": "/branding/logo" if has_logo else None,
         "primary_colour": inst.primary_colour or DEFAULT_PRIMARY_COLOUR,
         "accent_colour": inst.accent_colour or DEFAULT_ACCENT_COLOUR,
@@ -150,6 +167,8 @@ def _serialize_branding(inst: InstitutionSettings | None, settings: Settings) ->
         "registration_enabled": bool(inst.registration_enabled),
         "period_type": active_period_type,
         "period_label": period_label(active_period_type),
+        "branding_locked": True,
+        "branding_source": "licence" if (lic_has_name or lic_has_logo) else "locked",
     }
 
 
@@ -186,12 +205,13 @@ async def _extract_fields(request: Request) -> tuple[dict[str, str], UploadFile 
 
 @router.get("/api/branding")
 def get_branding(
+    request: Request,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
     """Public endpoint returning institution branding and setup state."""
     inst = db.scalar(select(InstitutionSettings).limit(1))
-    return _serialize_branding(inst, settings)
+    return _serialize_branding(inst, settings, request=request)
 
 
 @router.get("/api/setup/status")
@@ -203,10 +223,22 @@ def get_setup_status(db: Session = Depends(get_db)) -> dict[str, bool]:
 
 @router.get("/branding/logo")
 def get_branding_logo(
+    request: Request,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
-) -> FileResponse:
-    """Serve the stored institution logo from data/branding/."""
+) -> Response:
+    """Serve the institution logo from the signed licence, or locked fallback file."""
+    lic = get_licence_status(request)
+    if lic.status in {"VALID", "EXPIRING_SOON", "EXPIRED"} and lic.branded_logo_bytes is not None:
+        return Response(
+            content=lic.branded_logo_bytes,
+            media_type=lic.branded_logo_mime or "image/png",
+            headers={
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "no-store",
+            },
+        )
+
     inst = db.scalar(select(InstitutionSettings).limit(1))
     if inst is None or not inst.logo_path:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Logo not configured.")
@@ -221,7 +253,7 @@ def get_branding_logo(
     return FileResponse(
         path=logo_file,
         media_type=media_type,
-        headers={"X-Content-Type-Options": "nosniff"},
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
     )
 
 
@@ -241,13 +273,26 @@ async def run_setup_wizard(
 
     fields, logo_file = await _extract_fields(request)
 
-    raw_name = fields.get("institution_name") or fields.get("name") or DEFAULT_INSTITUTION_NAME
-    institution_name = raw_name.strip()
-    if not institution_name:
+    if logo_file is not None:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Institution name cannot be empty.",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Institution logo is locked to the signed licence and cannot be set in the setup wizard.",
         )
+
+    lic = get_licence_status(request)
+    locked_name = (
+        (lic.school_name if lic.status in {"VALID", "EXPIRING_SOON", "EXPIRED"} and lic.school_name else None)
+        or (inst.name if inst is not None and inst.name else None)
+        or DEFAULT_INSTITUTION_NAME
+    )
+
+    supplied_name = (fields.get("institution_name") or fields.get("name") or "").strip()
+    if supplied_name and supplied_name != locked_name:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="School name is locked to the signed licence and cannot be overridden in the setup wizard.",
+        )
+    institution_name = locked_name
 
     primary_colour = _validate_colour(
         fields.get("primary_colour"), DEFAULT_PRIMARY_COLOUR, "primary_colour"
@@ -281,10 +326,6 @@ async def run_setup_wizard(
             detail="An account with that email already exists.",
         )
 
-    logo_filename: str | None = None
-    if logo_file is not None:
-        logo_filename = await _read_and_save_logo(logo_file, settings)
-
     admin = User(
         role="ADMIN",
         email=admin_email,
@@ -299,7 +340,7 @@ async def run_setup_wizard(
     if inst is None:
         inst = InstitutionSettings(
             name=institution_name,
-            logo_path=logo_filename,
+            logo_path=None,
             primary_colour=primary_colour,
             accent_colour=accent_colour,
             setup_complete=True,
@@ -307,11 +348,8 @@ async def run_setup_wizard(
         )
         db.add(inst)
     else:
-        inst.name = institution_name
         inst.primary_colour = primary_colour
         inst.accent_colour = accent_colour
-        if logo_filename is not None:
-            inst.logo_path = logo_filename
         inst.setup_complete = True
 
     client_ip = get_client_ip(request)
@@ -328,7 +366,7 @@ async def run_setup_wizard(
 
     logger.info("Initial setup completed for institution=%s admin_id=%s", institution_name, admin.id)
     return {
-        "branding": _serialize_branding(inst, settings),
+        "branding": _serialize_branding(inst, settings, request=request),
         "admin": {
             "id": admin.id,
             "role": admin.role,
@@ -345,8 +383,14 @@ async def update_branding(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
-    """Admin-only endpoint to update institution name, colours, and logo."""
+    """Admin-only endpoint to update theme colours. School name and logo are locked to the signed licence."""
     fields, logo_file = await _extract_fields(request)
+    if logo_file is not None or "institution_name" in fields or "name" in fields:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="School name and logo are locked to the signed licence and cannot be changed by Admin.",
+        )
+
     inst = db.scalar(select(InstitutionSettings).limit(1))
     if inst is None:
         inst = InstitutionSettings(
@@ -360,17 +404,6 @@ async def update_branding(
         db.flush()
 
     changed_fields: list[str] = []
-    if "institution_name" in fields or "name" in fields:
-        raw_name = fields.get("institution_name") if "institution_name" in fields else fields.get("name", "")
-        cleaned_name = (raw_name or "").strip()
-        if not cleaned_name:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Institution name cannot be empty.",
-            )
-        inst.name = cleaned_name
-        changed_fields.append("name")
-
     if "primary_colour" in fields:
         inst.primary_colour = _validate_colour(
             fields["primary_colour"], DEFAULT_PRIMARY_COLOUR, "primary_colour"
@@ -382,10 +415,6 @@ async def update_branding(
             fields["accent_colour"], DEFAULT_ACCENT_COLOUR, "accent_colour"
         )
         changed_fields.append("accent_colour")
-
-    if logo_file is not None:
-        inst.logo_path = await _read_and_save_logo(logo_file, settings)
-        changed_fields.append("logo")
 
     client_ip = get_client_ip(request)
     record_audit(
@@ -400,7 +429,7 @@ async def update_branding(
     db.refresh(inst)
 
     logger.info("Branding updated by admin_id=%s fields=%s", admin.id, ",".join(changed_fields))
-    return _serialize_branding(inst, settings)
+    return _serialize_branding(inst, settings, request=request)
 
 
 class RegistrationSettingPayload(BaseModel):

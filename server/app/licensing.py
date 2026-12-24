@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -23,9 +23,14 @@ from sqlalchemy.orm import Session
 from server.app.licence_public_key import LICENCE_PUBLIC_KEY_B64
 from server.app.models import Student, User
 
-MAX_LICENCE_FILE_BYTES = 64 * 1024  # 64 KB
+MAX_LICENCE_FILE_BYTES = 1024 * 1024  # 1 MB (allows base64-encoded 500 KB PNG/JPG logo)
+MAX_BRANDING_LOGO_BYTES = 500 * 1024  # 500 KB
+MAX_RESET_FILE_BYTES = 32 * 1024  # 32 KB
+OWNER_RESET_PURPOSE = "owner_reset"
+OWNER_RESET_MAX_DAYS = 7
 EXPIRY_WARNING_DAYS = 30
 ALLOWED_LICENCE_EXTENSIONS = {".lic", ".json"}
+ALLOWED_RESET_EXTENSIONS = {".reset", ".json"}
 
 _REQUIRED_PAYLOAD_FIELDS = (
     "customer_name",
@@ -149,6 +154,14 @@ def _load_public_key(public_key_b64: str) -> Ed25519PublicKey:
     return Ed25519PublicKey.from_public_bytes(raw)
 
 
+def _detect_signed_logo_mime(data: bytes) -> str | None:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    return None
+
+
 @dataclass(frozen=True)
 class LicenceInfo:
     status: str  # VALID, EXPIRING_SOON, EXPIRED, MISSING, WRONG_MACHINE, INVALID
@@ -165,6 +178,9 @@ class LicenceInfo:
     max_tutors: int | None = None
     max_students: int | None = None
     features: tuple[str, ...] = ()
+    school_name: str | None = None
+    branded_logo_mime: str | None = None
+    branded_logo_bytes: bytes | None = None
 
     @property
     def allows_writes(self) -> bool:
@@ -173,6 +189,10 @@ class LicenceInfo:
     @property
     def warn_expiring(self) -> bool:
         return self.status == "EXPIRING_SOON"
+
+    @property
+    def has_branding(self) -> bool:
+        return bool(self.school_name or self.branded_logo_bytes)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -192,6 +212,10 @@ class LicenceInfo:
             "max_tutors": self.max_tutors,
             "max_students": self.max_students,
             "features": list(self.features),
+            "has_branding": self.has_branding,
+            "school_name": self.school_name,
+            "has_branded_logo": self.branded_logo_bytes is not None,
+            "branded_logo_mime": self.branded_logo_mime,
         }
 
 
@@ -226,7 +250,7 @@ def verify_licence_bytes(
         return LicenceInfo(
             status="INVALID",
             label=_STATUS_LABELS["INVALID"],
-            message="Licence file exceeds the maximum allowed size (64 KB).",
+            message="Licence file exceeds the maximum allowed size (1 MB).",
             machine_id=machine_id,
         )
 
@@ -307,6 +331,66 @@ def verify_licence_bytes(
         )
 
     features = tuple(str(item).strip() for item in payload["features"] if str(item).strip())
+    school_name: str | None = None
+    branded_logo_mime: str | None = None
+    branded_logo_bytes: bytes | None = None
+
+    raw_branding = payload.get("branding")
+    if raw_branding is not None:
+        if not isinstance(raw_branding, dict):
+            return LicenceInfo(
+                status="INVALID",
+                label=_STATUS_LABELS["INVALID"],
+                message="Licence branding section is invalid.",
+                machine_id=machine_id,
+            )
+        if "school_name" in raw_branding and raw_branding["school_name"] is not None:
+            cleaned_school = str(raw_branding["school_name"]).strip()
+            if not cleaned_school:
+                return LicenceInfo(
+                    status="INVALID",
+                    label=_STATUS_LABELS["INVALID"],
+                    message="Licence branding school_name cannot be empty.",
+                    machine_id=machine_id,
+                )
+            school_name = cleaned_school
+        if raw_branding.get("logo_b64"):
+            raw_logo_b64 = str(raw_branding["logo_b64"]).strip()
+            try:
+                decoded_logo = base64.b64decode(raw_logo_b64, validate=True)
+            except ValueError:
+                return LicenceInfo(
+                    status="INVALID",
+                    label=_STATUS_LABELS["INVALID"],
+                    message="Licence branding logo data is not valid base64.",
+                    machine_id=machine_id,
+                )
+            if len(decoded_logo) == 0 or len(decoded_logo) > MAX_BRANDING_LOGO_BYTES:
+                return LicenceInfo(
+                    status="INVALID",
+                    label=_STATUS_LABELS["INVALID"],
+                    message="Licence branding logo must be between 1 byte and 500 KB.",
+                    machine_id=machine_id,
+                )
+            detected_mime = _detect_signed_logo_mime(decoded_logo)
+            if detected_mime is None:
+                return LicenceInfo(
+                    status="INVALID",
+                    label=_STATUS_LABELS["INVALID"],
+                    message="Licence branding logo must be a PNG or JPG image.",
+                    machine_id=machine_id,
+                )
+            declared_mime = str(raw_branding.get("logo_mime") or "").strip().lower()
+            if declared_mime and declared_mime != detected_mime:
+                return LicenceInfo(
+                    status="INVALID",
+                    label=_STATUS_LABELS["INVALID"],
+                    message="Licence branding logo MIME type does not match image content.",
+                    machine_id=machine_id,
+                )
+            branded_logo_mime = detected_mime
+            branded_logo_bytes = decoded_logo
+
     ref_today = today or date.today()
     days_remaining = (expiry_date - ref_today).days
 
@@ -325,6 +409,9 @@ def verify_licence_bytes(
             max_tutors=max_tutors,
             max_students=max_students,
             features=features,
+            school_name=school_name,
+            branded_logo_mime=branded_logo_mime,
+            branded_logo_bytes=branded_logo_bytes,
         )
 
     if days_remaining < 0:
@@ -342,6 +429,9 @@ def verify_licence_bytes(
             max_tutors=max_tutors,
             max_students=max_students,
             features=features,
+            school_name=school_name,
+            branded_logo_mime=branded_logo_mime,
+            branded_logo_bytes=branded_logo_bytes,
         )
 
     if days_remaining <= EXPIRY_WARNING_DAYS:
@@ -360,6 +450,9 @@ def verify_licence_bytes(
             max_tutors=max_tutors,
             max_students=max_students,
             features=features,
+            school_name=school_name,
+            branded_logo_mime=branded_logo_mime,
+            branded_logo_bytes=branded_logo_bytes,
         )
 
     return LicenceInfo(
@@ -376,6 +469,9 @@ def verify_licence_bytes(
         max_tutors=max_tutors,
         max_students=max_students,
         features=features,
+        school_name=school_name,
+        branded_logo_mime=branded_logo_mime,
+        branded_logo_bytes=branded_logo_bytes,
     )
 
 
@@ -458,3 +554,112 @@ def ensure_student_limit(request: Request, db: Session, adding: int = 1) -> Lice
             ),
         )
     return info
+
+
+@dataclass(frozen=True)
+class OwnerResetCheck:
+    valid: bool
+    error: str | None = None
+    reset_id: str | None = None
+    machine_id: str | None = None
+    issued_at: str | None = None
+    expires_at: str | None = None
+
+
+def _parse_iso_datetime(raw: str) -> datetime:
+    cleaned = raw.strip()
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
+    dt = datetime.fromisoformat(cleaned)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def verify_owner_reset_bytes(
+    raw_bytes: bytes,
+    *,
+    machine_id: str,
+    public_key_b64: str = LICENCE_PUBLIC_KEY_B64,
+    now: datetime | None = None,
+) -> OwnerResetCheck:
+    """Verify a signed one-time owner password reset file offline."""
+    if len(raw_bytes) == 0:
+        return OwnerResetCheck(valid=False, error="Owner reset file is empty.")
+    if len(raw_bytes) > MAX_RESET_FILE_BYTES:
+        return OwnerResetCheck(valid=False, error="Owner reset file exceeds maximum size (32 KB).")
+
+    try:
+        envelope = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return OwnerResetCheck(valid=False, error="Owner reset file is not valid UTF-8 JSON.")
+
+    if not isinstance(envelope, dict):
+        return OwnerResetCheck(valid=False, error="Owner reset file format is invalid.")
+
+    payload = envelope.get("payload")
+    sig_b64 = envelope.get("signature")
+    if not isinstance(payload, dict) or not isinstance(sig_b64, str) or not sig_b64.strip():
+        return OwnerResetCheck(valid=False, error="Owner reset file is missing payload or signature.")
+
+    try:
+        signature = base64.b64decode(sig_b64.strip(), validate=True)
+        public_key = _load_public_key(public_key_b64)
+        public_key.verify(signature, canonical_payload_bytes(payload))
+    except (InvalidSignature, ValueError):
+        return OwnerResetCheck(
+            valid=False,
+            error="Owner reset signature verification failed. The file may have been altered.",
+        )
+
+    purpose = str(payload.get("purpose") or "").strip().lower()
+    if purpose != OWNER_RESET_PURPOSE:
+        return OwnerResetCheck(valid=False, error="This signed file is not an owner reset file.")
+
+    reset_id = str(payload.get("reset_id") or "").strip()
+    if not reset_id or len(reset_id) > 128:
+        return OwnerResetCheck(valid=False, error="Owner reset file is missing a valid reset_id.")
+
+    file_machine_id = str(payload.get("machine_id") or "").strip().upper()
+    if not file_machine_id or file_machine_id != machine_id.strip().upper():
+        return OwnerResetCheck(
+            valid=False,
+            error="This owner reset file is issued for a different server PC.",
+            reset_id=reset_id,
+            machine_id=file_machine_id or None,
+        )
+
+    issued_raw = str(payload.get("issued_at") or "").strip()
+    expires_raw = str(payload.get("expires_at") or "").strip()
+    try:
+        issued_dt = _parse_iso_datetime(issued_raw)
+        expires_dt = _parse_iso_datetime(expires_raw)
+    except ValueError:
+        return OwnerResetCheck(valid=False, error="Owner reset file contains invalid timestamps.")
+
+    if expires_dt <= issued_dt:
+        return OwnerResetCheck(valid=False, error="Owner reset file expiry is invalid.")
+    if expires_dt - issued_dt > timedelta(days=OWNER_RESET_MAX_DAYS, minutes=5):
+        return OwnerResetCheck(
+            valid=False,
+            error=f"Owner reset file validity exceeds {OWNER_RESET_MAX_DAYS} days.",
+        )
+
+    ref_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    if ref_now > expires_dt:
+        return OwnerResetCheck(
+            valid=False,
+            error="This owner reset file has expired.",
+            reset_id=reset_id,
+            machine_id=file_machine_id,
+            issued_at=issued_raw,
+            expires_at=expires_raw,
+        )
+
+    return OwnerResetCheck(
+        valid=True,
+        reset_id=reset_id,
+        machine_id=file_machine_id,
+        issued_at=issued_raw,
+        expires_at=expires_raw,
+    )

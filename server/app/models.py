@@ -64,6 +64,22 @@ class InstitutionSettings(Base):
     cloud_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     registration_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     period_type: Mapped[str] = mapped_column(String(16), nullable=False, default="SEMESTER")
+    owner_password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    owner_failed_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    owner_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    owner_session_token_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    owner_last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class UsedOwnerReset(Base):
+    """One-time owner password reset IDs that have already been consumed."""
+
+    __tablename__ = "used_owner_resets"
+
+    reset_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    machine_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    used_by_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class Department(Base):

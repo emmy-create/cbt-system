@@ -1,10 +1,11 @@
-"""Licensing API routes: status, machine ID, and Admin-only offline licence upload."""
+"""Licensing API routes: public recovery status, status, and owner/recovery licence upload."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from server.app.audit import record_audit
@@ -18,8 +19,22 @@ from server.app.licensing import (
     verify_licence_bytes,
 )
 from server.app.models import User
+from server.app.routes_owner import is_valid_owner_session
 
 router = APIRouter(prefix="/api/licence", tags=["licensing"])
+
+
+@router.get("/public-status")
+def read_public_licence_status(request: Request) -> dict:
+    """Public minimal licence status so the unlicensed/expired screen can show the Machine ID."""
+    info = get_licence_status(request)
+    return {
+        "status": info.status,
+        "status_label": info.label,
+        "message": info.message,
+        "allows_writes": info.allows_writes,
+        "machine_id": info.machine_id,
+    }
 
 
 @router.get("/status")
@@ -44,17 +59,57 @@ def read_machine_id(
 async def upload_licence(
     request: Request,
     file: UploadFile = File(...),
-    admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Validate and install a signed offline licence file. Never logs licence contents."""
+    """Upload a signed licence file.
+
+    - When the current licence is missing, expired, wrong-machine, or invalid,
+      the unlicensed/expired recovery screen may upload a valid signed licence.
+    - When a valid licence is already installed, Owner Access is required.
+    """
+    current = get_licence_status(request)
+    client_ip = get_client_ip(request)
+    actor_id: int | None = None
+
+    if current.allows_writes and not current.is_dev_licence:
+        # Active production licence: enforce Admin + active Owner Access token on server.
+        auth_header = request.headers.get("Authorization", "")
+        if not auth_header.startswith("Bearer "):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Owner Access is required to replace an active licence.",
+            )
+        creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=auth_header[7:].strip())
+        user = get_current_user(request=request, credentials=creds, db=db)
+        if user.role != "ADMIN" or not is_valid_owner_session(request, db, user):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Owner Access is required to replace an active licence.",
+            )
+        actor_id = user.id
+    elif current.is_dev_licence:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=auth_header[7:].strip())
+            user = get_current_user(request=request, credentials=creds, db=db)
+            if user.role != "ADMIN" or not is_valid_owner_session(request, db, user):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Owner Access is required to upload a licence.",
+                )
+            actor_id = user.id
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Owner Access is required to upload a licence.",
+            )
+
     filename = Path(file.filename or "").name
     ext = Path(filename).suffix.lower()
-    client_ip = get_client_ip(request)
     if ext not in ALLOWED_LICENCE_EXTENSIONS:
         record_audit(
             db,
-            user_id=admin.id,
+            user_id=actor_id,
             action="LICENCE_UPLOAD_REJECTED",
             target="licence",
             detail="Rejected: unsupported file type.",
@@ -70,16 +125,16 @@ async def upload_licence(
     if len(raw) > MAX_LICENCE_FILE_BYTES:
         record_audit(
             db,
-            user_id=admin.id,
+            user_id=actor_id,
             action="LICENCE_UPLOAD_REJECTED",
             target="licence",
-            detail="Rejected: file too large (max 64 KB).",
+            detail="Rejected: file too large (max 1 MB).",
             ip=client_ip,
         )
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Licence file is too large (maximum 64 KB).",
+            detail="Licence file is too large (maximum 1 MB).",
         )
 
     machine_id = get_machine_id(request)
@@ -89,7 +144,7 @@ async def upload_licence(
     if checked.status in {"INVALID", "WRONG_MACHINE", "EXPIRED"}:
         record_audit(
             db,
-            user_id=admin.id,
+            user_id=actor_id,
             action="LICENCE_UPLOAD_REJECTED",
             target="licence",
             detail=f"Rejected: status={checked.status}.",
@@ -109,13 +164,13 @@ async def upload_licence(
 
     record_audit(
         db,
-        user_id=admin.id,
+        user_id=actor_id,
         action="LICENCE_UPLOADED",
         target="licence",
         detail=(
             f"status={checked.status}; edition={checked.edition}; "
             f"expiry={checked.expiry_date}; max_tutors={checked.max_tutors}; "
-            f"max_students={checked.max_students}"
+            f"max_students={checked.max_students}; has_branding={checked.has_branding}"
         ),
         ip=client_ip,
     )

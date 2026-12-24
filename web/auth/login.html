@@ -26,6 +26,26 @@
 
     <div id="login-alert" class="alert hidden" role="alert"></div>
 
+    <!-- Unlicensed / Expired Licence Recovery Panel -->
+    <section id="licence-recovery-panel" class="alert alert--error hidden" role="alert" style="flex-direction:column;align-items:stretch;gap:10px;">
+      <div>
+        <strong id="lic-rec-title">Licence Required</strong>
+        <div id="lic-rec-message" style="margin-top:4px;font-size:0.88rem;"></div>
+      </div>
+      <div class="field" style="margin:0;">
+        <label class="field__label" for="lic-rec-machine-id">Machine ID (send this for a licence)</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input class="input" type="text" id="lic-rec-machine-id" readonly style="flex:1;font-family:monospace;font-size:0.85rem;">
+          <button type="button" class="btn btn--outline btn--sm" id="btn-lic-rec-copy">Copy</button>
+        </div>
+      </div>
+      <form id="form-lic-rec-upload" novalidate style="display:flex;flex-direction:column;gap:8px;">
+        <input class="input input--plain" type="file" id="lic-rec-file" accept=".lic,.json">
+        <button type="submit" class="btn btn--primary btn--sm" id="btn-lic-rec-upload">Upload Signed Licence File</button>
+      </form>
+      <div id="lic-rec-upload-msg" style="font-size:0.85rem;font-weight:600;"></div>
+    </section>
+
     <form id="form-student" class="hidden" novalidate>
       <div class="field">
         <label class="field__label" for="student-matric">Matric Number</label>

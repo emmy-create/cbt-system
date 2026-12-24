@@ -195,16 +195,11 @@ export async function renderAdminLicenceBanner(active = "") {
     }
     const kind = lic.allows_writes ? "alert--warning" : "alert--error";
     const heading = lic.allows_writes ? "Licence expiring soon:" : `Licence ${escapeHtml(lic.status_label)}:`;
-    const actionLink =
-      active === "settings"
-        ? ""
-        : `<div class="alert__actions"><a href="/admin/settings.html#licence" class="btn btn--primary btn--sm">Manage Licence</a></div>`;
     slot.innerHTML = `
       <div class="alert ${kind}" id="licence-banner" role="alert">
         <div>
           <strong>${heading}</strong> ${escapeHtml(lic.message)}
         </div>
-        ${actionLink}
       </div>
     `;
     return lic;
