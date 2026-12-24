@@ -72,7 +72,6 @@ def env(tmp_path, monkeypatch):
         res = client.post(
             "/api/setup",
             data={
-                "institution_name": "Demo Academy",
                 "primary_colour": "#1d4ed8",
                 "accent_colour": "#ffffff",
                 "admin_full_name": "Admin Tester",

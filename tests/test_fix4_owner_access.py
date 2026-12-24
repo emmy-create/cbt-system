@@ -393,3 +393,65 @@ def test_settings_and_owner_ui_separation() -> None:
     assert "Change owner password" in owner_html
     assert "btn-owner-close" in owner_html
     assert "form-upload-licence" in owner_html
+
+
+def test_setup_wizard_fresh_db_no_licence_and_branded_licence(tmp_path: Path) -> None:
+    setup_html = Path("web/auth/setup.html").read_text(encoding="utf-8")
+    setup_js = Path("web/assets/js/setup.js").read_text(encoding="utf-8")
+    assert 'name="institution_name"' not in setup_html
+    assert 'name="logo"' not in setup_html
+    assert "institution_name" not in setup_js
+    assert 'fd.append("logo"' not in setup_js
+
+    # 1. Fresh DB with NO licence
+    _app1, client1, _cfg1, _priv1, _pub1, _mid1 = _build_env(tmp_path / "no_licence")
+    assert client1.get("/api/setup/status").json() == {"setup_complete": False}
+    r1 = client1.post(
+        "/api/setup",
+        data={
+            "primary_colour": "#1d4ed8",
+            "accent_colour": "#ffffff",
+            "admin_full_name": "First Admin",
+            "admin_email": "first@cbt.com",
+            "admin_password": "StrongPassword9!",
+        },
+    )
+    assert r1.status_code == 201, r1.text
+    assert r1.json()["branding"]["setup_complete"] is True
+    assert r1.json()["branding"]["institution_name"] == "NEW HORIZONS"
+    assert r1.json()["branding"]["branding_locked"] is True
+    login1 = client1.post(
+        "/api/auth/staff-login",
+        json={"email": "first@cbt.com", "password": "StrongPassword9!"},
+    )
+    assert login1.status_code == 200, login1.text
+
+    # 2. Fresh DB WITH a branded licence (school_name + PNG logo)
+    _app2, client2, cfg2, priv2, _pub2, mid2 = _build_env(tmp_path / "with_licence")
+    branded_lic = _make_licence(priv2, mid2, school_name="Branded Demo School", logo_bytes=TINY_PNG)
+    cfg2.licence_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg2.licence_path.write_bytes(branded_lic)
+    assert client2.get("/api/setup/status").json() == {"setup_complete": False}
+    r2 = client2.post(
+        "/api/setup",
+        data={
+            "primary_colour": "#0f766e",
+            "accent_colour": "#ffffff",
+            "admin_full_name": "First Admin",
+            "admin_email": "first@cbt.com",
+            "admin_password": "StrongPassword9!",
+        },
+    )
+    assert r2.status_code == 201, r2.text
+    assert r2.json()["branding"]["setup_complete"] is True
+    assert r2.json()["branding"]["institution_name"] == "Branded Demo School"
+    assert r2.json()["branding"]["logo_url"] == "/branding/logo"
+    assert r2.json()["branding"]["branding_locked"] is True
+    logo_resp = client2.get("/branding/logo")
+    assert logo_resp.status_code == 200
+    assert logo_resp.content == TINY_PNG
+    login2 = client2.post(
+        "/api/auth/staff-login",
+        json={"email": "first@cbt.com", "password": "StrongPassword9!"},
+    )
+    assert login2.status_code == 200, login2.text
