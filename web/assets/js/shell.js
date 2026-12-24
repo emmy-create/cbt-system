@@ -102,7 +102,12 @@ export async function initAdminShell({ active, title, subtitle = "" }) {
         <nav class="sidebar__nav">${navHtml}</nav>
 
         <div class="sidebar__footer">
-          <div class="user-card">
+          <div class="sidebar__bottom-links">
+            <button type="button" class="sidebar__link sidebar__link--btn" id="btn-sidebar-logout">
+              <span class="sidebar__link-main">${ICONS.logout}<span>Logout</span></span>
+            </button>
+          </div>
+          <div class="user-card mt-2">
             <div class="user-card__avatar">${escapeHtml(avatarLetter)}</div>
             <div class="user-card__meta">
               <div class="user-card__name" title="${escapeHtml(user.email)}">${escapeHtml(user.email)}</div>
@@ -151,6 +156,7 @@ export async function initAdminShell({ active, title, subtitle = "" }) {
   }
 
   document.getElementById("btn-logout").addEventListener("click", () => logoutWithConfirm());
+  document.getElementById("btn-sidebar-logout").addEventListener("click", () => logoutWithConfirm());
 
   if (user.password_prompt_pending && active !== "settings") {
     const slot = document.getElementById("password-prompt-slot");

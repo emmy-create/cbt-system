@@ -35,8 +35,8 @@ function renderSummary(summary) {
     { label: "Did Not Take", value: summary.did_not_take_exam ?? 0, accent: "orange" },
     { label: "Passed", value: summary.passed ?? 0, accent: "green" },
     { label: "Failed", value: summary.failed ?? 0, accent: "pink" },
-    { label: "Average Score", value: summary.average_score ?? 0, accent: "navy" },
-    { label: "Pass Rate", value: `${summary.pass_rate ?? 0}%`, accent: "green" },
+    { label: "Average Score", value: summary.average_score ?? 0, accent: "purple" },
+    { label: "Pass Rate", value: `${summary.pass_rate ?? 0}%`, accent: "teal" },
   ];
   grid.innerHTML = cards
     .map(
