@@ -17,8 +17,9 @@ let selectedSemesterId = null;
 
 function renderKpis(counts) {
   const grid = document.getElementById("kpi-grid");
+  const periodLabel = window.__cbtPeriodLabel || "Semester";
   const cards = [
-    { label: "Total Courses", value: counts.total_courses ?? 0, accent: "navy", badge: "Semester" },
+    { label: "Total Courses", value: counts.total_courses ?? 0, accent: "navy", badge: periodLabel },
     { label: "Students Enrolled", value: counts.students_enrolled ?? 0, accent: "blue", badge: "Unique" },
     { label: "Took Exams", value: counts.students_took_exams ?? 0, accent: "green", badge: "Submitted" },
     { label: "Not Taken", value: counts.not_taken ?? 0, accent: "orange", badge: "Pending" },
@@ -57,6 +58,7 @@ function renderSemesterSelectors() {
     sessionMap.get(s.session_id).semesters.push(s);
   }
 
+  const periodLabel = window.__cbtPeriodLabel || "Semester";
   const currentSem = assignedSemesters.find((s) => s.semester_id === selectedSemesterId) || assignedSemesters[0];
   const currentSessionObj = sessionMap.get(currentSem.session_id);
 
@@ -74,7 +76,7 @@ function renderSemesterSelectors() {
         </select>
       </div>
       <div class="semester-bar__field">
-        <label class="field__label" for="select-semester">Semester</label>
+        <label class="field__label" for="select-semester">${escapeHtml(periodLabel)}</label>
         <select class="select" id="select-semester">
           ${currentSessionObj.semesters
             .map(
@@ -131,8 +133,9 @@ function renderCourses(courses) {
   countEl.textContent = `(${courses.length})`;
 
   if (!assignedSemesters.length) {
+    const periodLowerPlural = (window.__cbtPeriodLabel || "Semester").toLowerCase() + "s";
     promptEl.classList.add("hidden");
-    grid.innerHTML = `<div class="empty-state">No academic sessions or semesters have been assigned to this account yet.</div>`;
+    grid.innerHTML = `<div class="empty-state">No academic sessions or ${escapeHtml(periodLowerPlural)} have been assigned to this account yet.</div>`;
     return;
   }
 
@@ -191,9 +194,11 @@ function renderCourses(courses) {
   });
 }
 
-function openCreateCourseModal() {
+async function openCreateCourseModal() {
+  const periodLabel = window.__cbtPeriodLabel || "Semester";
+  const periodLower = periodLabel.toLowerCase();
   if (!assignedSemesters.length) {
-    showToast("No semester is assigned to this account yet.", "error");
+    showToast(`No ${periodLower} is assigned to this account yet.`, "error");
     return;
   }
 
@@ -204,45 +209,135 @@ function openCreateCourseModal() {
     )
     .join("");
 
+  let departments = [];
+  let unclaimed = [];
+  try {
+    const [deptRes, catRes] = await Promise.all([
+      apiRequest("/api/departments"),
+      selectedSemesterId
+        ? apiRequest(`/api/tutor/catalogue${buildQuery({ semester_id: selectedSemesterId, account_id: accountId })}`)
+        : Promise.resolve({ items: [] }),
+    ]);
+    departments = deptRes.items || [];
+    unclaimed = catRes.items || [];
+  } catch (_err) {
+    // Non-fatal; allow creating a course directly.
+  }
+
+  const buildDeptOptions = (list, selectedName = "") => {
+    const normSel = String(selectedName || "").trim().toLowerCase();
+    const opts = [`<option value="">Select department (e.g. Computer Science)</option>`];
+    for (const d of list) {
+      const sel = normSel && String(d.name).trim().toLowerCase() === normSel ? "selected" : "";
+      opts.push(`<option value="${escapeHtml(d.name)}" ${sel}>${escapeHtml(d.name)}</option>`);
+    }
+    opts.push(`<option value="__ADD_NEW__">+ Add new department...</option>`);
+    return opts.join("");
+  };
+
+  const buildCatalogueOptions = (list) => {
+    if (!list.length) {
+      return `<option value="">No unclaimed courses available for this ${escapeHtml(periodLower)}</option>`;
+    }
+    return [
+      `<option value="">Select an unclaimed course...</option>`,
+      ...list.map(
+        (c) =>
+          `<option value="${c.id}">${escapeHtml(c.code)} — ${escapeHtml(c.title)}${c.department ? ` (${escapeHtml(c.department)})` : ""}</option>`
+      ),
+    ].join("");
+  };
+
+  const defaultMode = unclaimed.length > 0 ? "claim" : "new";
+
   const modal = openModal({
     title: "New Course",
-    subtitle: "Courses belong to a single session and semester.",
+    subtitle: `Courses belong to a single session and ${periodLower}.`,
     bodyHtml: `
       <form id="form-new-course">
         <div class="field">
-          <label class="field__label" for="course-code">Course Code</label>
-          <input class="input" id="course-code" type="text" placeholder="e.g. CSC 101" required>
-        </div>
-        <div class="field">
-          <label class="field__label" for="course-title">Course Title</label>
-          <input class="input" id="course-title" type="text" placeholder="e.g. Introduction to Computing" required>
-        </div>
-        <div class="field">
-          <label class="field__label" for="course-dept">Department</label>
-          <input class="input" id="course-dept" type="text" placeholder="e.g. Computer Science">
-        </div>
-        <div class="field">
-          <label class="field__label" for="course-semester">Session &amp; Semester</label>
+          <label class="field__label" for="course-semester">Session &amp; ${escapeHtml(periodLabel)}</label>
           <select class="select" id="course-semester" required>${optionsHtml}</select>
+        </div>
+
+        <div class="field" style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+            <input type="radio" name="course-mode" value="claim" ${defaultMode === "claim" ? "checked" : ""}>
+            Pick from catalogue
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+            <input type="radio" name="course-mode" value="new" ${defaultMode === "new" ? "checked" : ""}>
+            Create new course
+          </label>
+        </div>
+
+        <div id="course-claim-section" class="${defaultMode === "claim" ? "" : "hidden"}">
+          <div class="field">
+            <label class="field__label" for="course-catalogue-pick">Unclaimed Course</label>
+            <select class="select" id="course-catalogue-pick">${buildCatalogueOptions(unclaimed)}</select>
+            <div class="field__hint">Claimed courses disappear from every other tutor's pick list.</div>
+          </div>
+        </div>
+
+        <div id="course-new-section" class="${defaultMode === "new" ? "" : "hidden"}">
+          <div class="field">
+            <label class="field__label" for="course-code">Course Code</label>
+            <input class="input" id="course-code" type="text" placeholder="e.g. CSC 101">
+          </div>
+          <div class="field">
+            <label class="field__label" for="course-title">Course Title</label>
+            <input class="input" id="course-title" type="text" placeholder="e.g. Introduction to Computing">
+          </div>
+          <div class="field">
+            <label class="field__label" for="course-dept">Department</label>
+            <select class="select" id="course-dept" data-placeholder="e.g. Computer Science">${buildDeptOptions(departments)}</select>
+          </div>
+          <div class="field hidden" id="course-new-dept-wrap">
+            <label class="field__label" for="course-new-dept-name">New Department Name</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input class="input" id="course-new-dept-name" type="text" placeholder="e.g. Computer Science">
+              <button type="button" class="btn btn--outline btn--sm" id="btn-add-dept-inline">Add</button>
+            </div>
+          </div>
         </div>
       </form>
     `,
     buttons: [
       { label: "Cancel", className: "btn--outline", onClick: ({ close }) => close() },
       {
-        label: "Create Course",
+        label: defaultMode === "claim" ? "Claim Course" : "Create Course",
         className: "btn--primary",
         onClick: async ({ close, errorEl, buttonEl }) => {
-          const code = document.getElementById("course-code").value.trim();
-          const title = document.getElementById("course-title").value.trim();
-          const department = document.getElementById("course-dept").value.trim();
+          setAlert(errorEl, "");
+          const mode = modal.bodyEl.querySelector('input[name="course-mode"]:checked')?.value || "new";
           const semester_id = Number(document.getElementById("course-semester").value);
-          if (!code || !title) {
-            setAlert(errorEl, "Course code and title are required.", "error");
-            return;
-          }
+
           buttonEl.disabled = true;
           try {
+            if (mode === "claim") {
+              const course_id = Number(document.getElementById("course-catalogue-pick").value);
+              if (!course_id) {
+                setAlert(errorEl, "Please select an unclaimed course from the list.", "error");
+                return;
+              }
+              const claimed = await apiRequest(
+                `/api/tutor/courses/claim${buildQuery({ account_id: accountId })}`,
+                { method: "POST", body: { course_id } }
+              );
+              showToast(`Course ${claimed.code} claimed.`, "success");
+              close();
+              await loadDashboard(semester_id);
+              return;
+            }
+
+            const code = document.getElementById("course-code").value.trim();
+            const title = document.getElementById("course-title").value.trim();
+            const deptSelectVal = document.getElementById("course-dept").value;
+            const department = deptSelectVal === "__ADD_NEW__" ? "" : deptSelectVal.trim();
+            if (!code || !title) {
+              setAlert(errorEl, "Course code and title are required.", "error");
+              return;
+            }
             await apiRequest(`/api/tutor/courses${buildQuery({ account_id: accountId })}`, {
               method: "POST",
               body: { code, title, department: department || null, semester_id },
@@ -260,10 +355,75 @@ function openCreateCourseModal() {
     ],
   });
 
+  const claimSection = modal.bodyEl.querySelector("#course-claim-section");
+  const newSection = modal.bodyEl.querySelector("#course-new-section");
+  const primaryBtn = modal.footerEl.querySelector(".btn--primary");
+  const semSelect = modal.bodyEl.querySelector("#course-semester");
+  const catSelect = modal.bodyEl.querySelector("#course-catalogue-pick");
+  const deptSelect = modal.bodyEl.querySelector("#course-dept");
+  const newDeptWrap = modal.bodyEl.querySelector("#course-new-dept-wrap");
+  const newDeptInput = modal.bodyEl.querySelector("#course-new-dept-name");
+  const addDeptBtn = modal.bodyEl.querySelector("#btn-add-dept-inline");
+
+  const syncMode = () => {
+    const mode = modal.bodyEl.querySelector('input[name="course-mode"]:checked')?.value || "new";
+    claimSection.classList.toggle("hidden", mode !== "claim");
+    newSection.classList.toggle("hidden", mode !== "new");
+    primaryBtn.textContent = mode === "claim" ? "Claim Course" : "Create Course";
+  };
+
+  modal.bodyEl.querySelectorAll('input[name="course-mode"]').forEach((r) => {
+    r.addEventListener("change", syncMode);
+  });
+
+  semSelect.addEventListener("change", async () => {
+    const sid = Number(semSelect.value);
+    if (!sid) return;
+    try {
+      const catRes = await apiRequest(
+        `/api/tutor/catalogue${buildQuery({ semester_id: sid, account_id: accountId })}`
+      );
+      unclaimed = catRes.items || [];
+      catSelect.innerHTML = buildCatalogueOptions(unclaimed);
+    } catch (_err) {
+      catSelect.innerHTML = buildCatalogueOptions([]);
+    }
+  });
+
+  deptSelect.addEventListener("change", () => {
+    const adding = deptSelect.value === "__ADD_NEW__";
+    newDeptWrap.classList.toggle("hidden", !adding);
+    if (adding) newDeptInput.focus();
+  });
+
+  addDeptBtn.addEventListener("click", async () => {
+    const name = newDeptInput.value.trim();
+    if (!name) {
+      setAlert(modal.errorEl, "Enter a department name first.", "error");
+      return;
+    }
+    addDeptBtn.disabled = true;
+    try {
+      const created = await apiRequest(
+        `/api/tutor/departments${buildQuery({ account_id: accountId })}`,
+        { method: "POST", body: { name } }
+      );
+      departments.push(created);
+      deptSelect.innerHTML = buildDeptOptions(departments, created.name);
+      newDeptInput.value = "";
+      newDeptWrap.classList.add("hidden");
+      showToast(`Department "${created.name}" added.`, "success");
+    } catch (err) {
+      setAlert(modal.errorEl, err.message, "error");
+    } finally {
+      addDeptBtn.disabled = false;
+    }
+  });
+
   const form = modal.bodyEl.querySelector("#form-new-course");
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    modal.footerEl.querySelector(".btn--primary").click();
+    primaryBtn.click();
   });
 }
 
@@ -293,9 +453,10 @@ async function init() {
   const shell = await initTutorShell({
     active: "dashboard",
     title: "Dashboard",
-    subtitle: "Overview of your assigned semester courses and exams",
+    subtitle: "Overview of your assigned courses and exams",
   });
   if (!shell) return;
+  window.__cbtPeriodLabel = shell.branding?.period_label || "Semester";
 
   document.getElementById("btn-refresh").addEventListener("click", () => loadDashboard(selectedSemesterId));
   document.getElementById("btn-new-course").addEventListener("click", openCreateCourseModal);

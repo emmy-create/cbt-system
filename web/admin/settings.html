@@ -87,6 +87,35 @@
       </section>
     </div>
 
+    <!-- Period Type (Semester / Term) -->
+    <section class="panel" id="period-type-panel">
+      <div class="panel__header">
+        <h2 class="panel__title">Period Type</h2>
+        <div class="panel__actions">
+          <span class="badge badge--neutral" id="period-mode-badge">Semester</span>
+        </div>
+      </div>
+      <div class="panel__body">
+        <div id="period-alert" class="alert hidden" role="alert"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:600;color:var(--color-navy);">Academic Period Mode</div>
+            <div class="field__hint">
+              Choose <strong>Semester</strong> (universities: First &amp; Second Semester) or <strong>Term</strong> (secondary schools: First, Second &amp; Third Term).
+              Applies to sessions created after the switch; existing sessions keep their existing periods.
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="select-period-type" class="input" style="min-width:210px;">
+              <option value="SEMESTER">Semester (Universities)</option>
+              <option value="TERM">Term (Secondary Schools)</option>
+            </select>
+            <button type="button" class="btn btn--primary btn--sm" id="btn-save-period-type">Save</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Student Registration Master Switch -->
     <section class="panel" id="student-registration-panel">
       <div class="panel__header">

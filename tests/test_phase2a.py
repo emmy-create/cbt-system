@@ -240,7 +240,7 @@ def test_dashboard_on_seeded_fake_data(tmp_path, monkeypatch) -> None:
     with TestClient(app) as client:
         token = _login(client, "admin@cbt.com", "123456789").json()["access_token"]
         data = client.get("/api/admin/dashboard", headers=_headers(token)).json()
-    assert data["tutors"]["total"] == 9
+    assert data["tutors"]["total"] == 10
     assert data["courses"] == 6
     assert data["students_enrolled"] == 202
     assert data["exams"]["total"] == 6
@@ -254,7 +254,7 @@ def test_dashboard_on_seeded_fake_data(tmp_path, monkeypatch) -> None:
 
 def test_session_create_rename_delete_rules(env) -> None:
     session = _new_session(env, "2025/2026")
-    assert [s["name"] for s in session["semesters"]] == ["First", "Second"]
+    assert [s["name"] for s in session["semesters"]] == ["First Semester", "Second Semester"]
 
     dup = env.client.post("/api/admin/sessions", headers=env.h, json={"name": " 2025/2026 "})
     assert dup.status_code == 409

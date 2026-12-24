@@ -10,12 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from server.app.audit import record_audit
+from server.app.catalog_helpers import ensure_department, get_period_type, period_label
 from server.app.licensing import ensure_licence_allows_write, ensure_student_limit
 from server.app.deps import get_client_ip, get_db
 from server.app.exam_engine import commit_with_retry, normalize_matric
 from server.app.models import (
     AcademicSession,
     Course,
+    Department,
     Enrollment,
     InstitutionSettings,
     Semester,
@@ -110,7 +112,16 @@ def list_open_courses(db: Session = Depends(get_db)) -> dict[str, Any]:
         }
         for course, semester, academic_session in rows
     ]
-    return {"courses": items}
+    mode = get_period_type(db)
+    return {"courses": items, "period_type": mode, "period_label": period_label(mode)}
+
+
+@router.get("/departments")
+def list_collector_departments(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """List departments for the student registration dropdown."""
+    _ensure_registration_open(db)
+    rows = db.scalars(select(Department).order_by(Department.name_norm.asc())).all()
+    return {"items": [{"id": d.id, "name": d.name} for d in rows]}
 
 
 @router.get("/check-matric")
@@ -184,7 +195,9 @@ def register_student(
 
     surname = _clean_required_text(payload.surname, "Surname", 128)
     other_names = _clean_required_text(payload.other_names, "Other names", 255)
-    department = _clean_required_text(payload.department, "Department", 255)
+    raw_department = _clean_required_text(payload.department, "Department", 255)
+    dept_obj, _ = ensure_department(db, raw_department)
+    department = dept_obj.name if dept_obj is not None else raw_department
     if payload.level not in ALLOWED_LEVELS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

@@ -15,9 +15,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from server.app.audit import record_audit
+from server.app.catalog_helpers import (
+    PERIOD_SEMESTER,
+    PERIOD_TERM,
+    VALID_PERIOD_TYPES,
+    period_label,
+)
 from server.app.config import Settings
 from server.app.deps import get_client_ip, get_db, get_settings_dep, require_admin
-from server.app.models import InstitutionSettings, User
+from server.app.models import Department, InstitutionSettings, User
 from server.app.security import (
     hash_password,
     normalize_email,
@@ -123,6 +129,8 @@ def _serialize_branding(inst: InstitutionSettings | None, settings: Settings) ->
             "accent_colour": DEFAULT_ACCENT_COLOUR,
             "setup_complete": False,
             "registration_enabled": True,
+            "period_type": PERIOD_SEMESTER,
+            "period_label": period_label(PERIOD_SEMESTER),
         }
 
     has_logo = False
@@ -130,6 +138,9 @@ def _serialize_branding(inst: InstitutionSettings | None, settings: Settings) ->
         candidate = (settings.branding_dir / Path(inst.logo_path).name).resolve()
         has_logo = candidate.is_file()
 
+    active_period_type = (
+        PERIOD_TERM if (getattr(inst, "period_type", None) or "").upper() == PERIOD_TERM else PERIOD_SEMESTER
+    )
     return {
         "institution_name": inst.name or DEFAULT_INSTITUTION_NAME,
         "logo_url": "/branding/logo" if has_logo else None,
@@ -137,6 +148,8 @@ def _serialize_branding(inst: InstitutionSettings | None, settings: Settings) ->
         "accent_colour": inst.accent_colour or DEFAULT_ACCENT_COLOUR,
         "setup_complete": bool(inst.setup_complete),
         "registration_enabled": bool(inst.registration_enabled),
+        "period_type": active_period_type,
+        "period_label": period_label(active_period_type),
     }
 
 
@@ -440,3 +453,68 @@ def update_registration_setting(
     )
     db.commit()
     return {"registration_enabled": new_val}
+
+
+class PeriodSettingPayload(BaseModel):
+    period_type: str
+
+
+@router.get("/api/admin/period-setting")
+def get_period_setting(
+    _admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Admin-only endpoint returning the active Semester/Term period mode."""
+    inst = db.scalar(select(InstitutionSettings).limit(1))
+    mode = PERIOD_TERM if inst is not None and (inst.period_type or "").upper() == PERIOD_TERM else PERIOD_SEMESTER
+    return {"period_type": mode, "period_label": period_label(mode)}
+
+
+@router.post("/api/admin/period-setting")
+def update_period_setting(
+    payload: PeriodSettingPayload,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Admin-only endpoint switching institution period mode (applies to new sessions only)."""
+    mode = (payload.period_type or "").strip().upper()
+    if mode not in VALID_PERIOD_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Period type must be SEMESTER or TERM.",
+        )
+
+    inst = db.scalar(select(InstitutionSettings).limit(1))
+    if inst is None:
+        old_mode = PERIOD_SEMESTER
+        inst = InstitutionSettings(
+            name=DEFAULT_INSTITUTION_NAME,
+            primary_colour=DEFAULT_PRIMARY_COLOUR,
+            accent_colour=DEFAULT_ACCENT_COLOUR,
+            setup_complete=True,
+            release_secret=secrets.token_hex(32),
+            period_type=mode,
+        )
+        db.add(inst)
+    else:
+        old_mode = (inst.period_type or PERIOD_SEMESTER).upper()
+        inst.period_type = mode
+
+    record_audit(
+        db,
+        user_id=admin.id,
+        action="PERIOD_TYPE_UPDATED",
+        target="institution_settings",
+        detail=f"period_type changed from {old_mode} to {mode}",
+        ip=get_client_ip(request),
+    )
+    db.commit()
+    return {"period_type": mode, "period_label": period_label(mode)}
+
+
+@router.get("/api/departments")
+def list_public_departments(db: Session = Depends(get_db)) -> dict[str, list[dict]]:
+    """Shared list of departments for dropdowns (New Tutor, Edit Tutor, New Course, Registration)."""
+    rows = db.scalars(select(Department).order_by(Department.name_norm.asc())).all()
+    return {"items": [{"id": d.id, "name": d.name} for d in rows]}

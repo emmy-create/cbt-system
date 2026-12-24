@@ -82,6 +82,20 @@ async function initBranding() {
   }
 }
 
+async function loadDepartments() {
+  try {
+    const data = await apiRequest("/api/collector/departments", { auth: false });
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const options = [`<option value="">Select department (e.g. Computer Science)</option>`];
+    for (const d of items) {
+      options.push(`<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}</option>`);
+    }
+    departmentInput.innerHTML = options.join("");
+  } catch (_err) {
+    departmentInput.innerHTML = `<option value="">Select department (e.g. Computer Science)</option>`;
+  }
+}
+
 async function loadOpenCourses() {
   courseSelect.disabled = true;
   btnCheck.disabled = true;
@@ -243,6 +257,7 @@ async function start() {
     // Fall through to courses check which also enforces the master switch.
   }
   await loadOpenCourses();
+  await loadDepartments();
   showStep(1);
 }
 

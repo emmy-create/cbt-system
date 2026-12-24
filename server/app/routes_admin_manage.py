@@ -17,12 +17,21 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
 from server.app.audit import record_audit
+from server.app.catalog_helpers import (
+    ensure_department,
+    get_period_type,
+    normalize_course_code,
+    normalize_department_name,
+    period_label,
+    period_names_for_mode,
+)
 from server.app.licensing import ensure_tutor_limit
 from server.app.deps import get_client_ip, get_db, require_admin
 from server.app.models import (
     AcademicSession,
     AccountTransfer,
     Course,
+    Department,
     Enrollment,
     Exam,
     ExamAttempt,
@@ -298,12 +307,21 @@ def create_session(
     if db.scalar(select(AcademicSession.id).where(AcademicSession.name == name)) is not None:
         _fail(status.HTTP_409_CONFLICT, f"Session {name} already exists.")
 
+    mode = get_period_type(db)
+    period_names = period_names_for_mode(mode)
     session = AcademicSession(name=name)
     db.add(session)
     db.flush()
-    for semester_name in SEMESTER_NAMES:
+    for semester_name in period_names:
         db.add(Semester(session_id=session.id, name=semester_name))
-    _audit(db, request, admin, "SESSION_CREATED", name, "Created with First and Second semesters")
+    _audit(
+        db,
+        request,
+        admin,
+        "SESSION_CREATED",
+        name,
+        f"Created with {', '.join(period_names)} ({mode} mode)",
+    )
     db.commit()
     db.refresh(session)
     return _session_dict(db, session)
@@ -595,11 +613,12 @@ def create_tutor(
     if error is not None:
         _fail(status.HTTP_400_BAD_REQUEST, error)
 
+    dept_obj, _ = ensure_department(db, body.department)
     tutor = User(
         role="TUTOR",
         email=email,
         full_name=full_name,
-        department=_clean(body.department),
+        department=dept_obj.name if dept_obj is not None else None,
         phone=_clean(body.phone),
         password_hash=hash_password(body.password),
         password_prompt_pending=True,
@@ -669,7 +688,8 @@ def edit_tutor(
             changes.append(f"email {tutor.email} -> {email}")
             tutor.email = email
     if body.department is not None:
-        tutor.department = _clean(body.department)
+        dept_obj, _ = ensure_department(db, body.department)
+        tutor.department = dept_obj.name if dept_obj is not None else None
         changes.append("department")
     if body.phone is not None:
         tutor.phone = _clean(body.phone)
@@ -1207,3 +1227,365 @@ def delete_student(
     )
     db.commit()
     return {"deleted": True, "id": student_id, "matric_number": matric}
+
+
+# ---------------------------------------------------------------------------
+# Departments (v1.3 Fix 2)
+# ---------------------------------------------------------------------------
+
+
+class DepartmentBody(BaseModel):
+    name: str
+
+
+def _department_usage(db: Session, dept_name: str, dept_norm: str) -> dict[str, int]:
+    """Count rows referencing this department ignoring case and outer spaces."""
+    user_count = int(
+        db.scalar(
+            select(func.count(User.id)).where(
+                User.department.is_not(None),
+                func.lower(func.trim(User.department)) == dept_norm,
+            )
+        )
+        or 0
+    )
+    course_count = int(
+        db.scalar(
+            select(func.count(Course.id)).where(
+                Course.department.is_not(None),
+                func.lower(func.trim(Course.department)) == dept_norm,
+            )
+        )
+        or 0
+    )
+    student_count = int(
+        db.scalar(
+            select(func.count(Student.id)).where(
+                Student.department.is_not(None),
+                func.lower(func.trim(Student.department)) == dept_norm,
+            )
+        )
+        or 0
+    )
+    return {
+        "users": user_count,
+        "courses": course_count,
+        "students": student_count,
+        "total": user_count + course_count + student_count,
+    }
+
+
+def _department_dict(db: Session, dept: Department) -> dict:
+    usage = _department_usage(db, dept.name, dept.name_norm)
+    return {
+        "id": dept.id,
+        "name": dept.name,
+        "created_at": _iso(dept.created_at),
+        "usage": usage,
+    }
+
+
+@router.get("/departments")
+def list_admin_departments(
+    _admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    rows = db.scalars(select(Department).order_by(Department.name_norm.asc())).all()
+    return {"items": [_department_dict(db, d) for d in rows]}
+
+
+@router.post("/departments", status_code=status.HTTP_201_CREATED)
+def create_department(
+    body: DepartmentBody,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    display, norm = normalize_department_name(body.name)
+    if not display:
+        _fail(status.HTTP_400_BAD_REQUEST, "Department name is required.")
+    if len(display) > 255:
+        _fail(status.HTTP_400_BAD_REQUEST, "Department name must be at most 255 characters.")
+    existing = db.scalar(select(Department).where(Department.name_norm == norm))
+    if existing is not None:
+        _fail(status.HTTP_409_CONFLICT, f"Department '{existing.name}' already exists.")
+    dept = Department(name=display, name_norm=norm)
+    db.add(dept)
+    db.flush()
+    _audit(db, request, admin, "DEPARTMENT_CREATED", dept.name, f"id={dept.id}")
+    db.commit()
+    db.refresh(dept)
+    return _department_dict(db, dept)
+
+
+@router.patch("/departments/{department_id}")
+def rename_department(
+    department_id: int,
+    body: DepartmentBody,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    dept = db.get(Department, department_id)
+    if dept is None:
+        _fail(status.HTTP_404_NOT_FOUND, "Department not found.")
+    display, norm = normalize_department_name(body.name)
+    if not display:
+        _fail(status.HTTP_400_BAD_REQUEST, "Department name is required.")
+    if len(display) > 255:
+        _fail(status.HTTP_400_BAD_REQUEST, "Department name must be at most 255 characters.")
+    clash = db.scalar(
+        select(Department).where(Department.name_norm == norm, Department.id != department_id)
+    )
+    if clash is not None:
+        _fail(status.HTTP_409_CONFLICT, f"Department '{clash.name}' already exists.")
+
+    old_name = dept.name
+    old_norm = dept.name_norm
+    dept.name = display
+    dept.name_norm = norm
+
+    # Keep stored text values consistent across users, courses, and students.
+    db.execute(
+        update(User)
+        .where(User.department.is_not(None), func.lower(func.trim(User.department)) == old_norm)
+        .values(department=display),
+        execution_options=NO_SYNC,
+    )
+    db.execute(
+        update(Course)
+        .where(Course.department.is_not(None), func.lower(func.trim(Course.department)) == old_norm)
+        .values(department=display),
+        execution_options=NO_SYNC,
+    )
+    db.execute(
+        update(Student)
+        .where(Student.department.is_not(None), func.lower(func.trim(Student.department)) == old_norm)
+        .values(department=display),
+        execution_options=NO_SYNC,
+    )
+
+    _audit(db, request, admin, "DEPARTMENT_RENAMED", display, f"Was '{old_name}'")
+    db.commit()
+    db.refresh(dept)
+    return _department_dict(db, dept)
+
+
+@router.delete("/departments/{department_id}")
+def delete_department(
+    department_id: int,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    dept = db.get(Department, department_id)
+    if dept is None:
+        _fail(status.HTTP_404_NOT_FOUND, "Department not found.")
+    usage = _department_usage(db, dept.name, dept.name_norm)
+    if usage["total"] > 0:
+        parts = []
+        if usage["users"]:
+            parts.append(f"{usage['users']} tutor(s)/user(s)")
+        if usage["courses"]:
+            parts.append(f"{usage['courses']} course(s)")
+        if usage["students"]:
+            parts.append(f"{usage['students']} student(s)")
+        _fail(
+            status.HTTP_409_CONFLICT,
+            f"Cannot delete '{dept.name}' because it is still used by {', '.join(parts)}.",
+        )
+    name = dept.name
+    db.delete(dept)
+    _audit(db, request, admin, "DEPARTMENT_DELETED", name, f"id={department_id}")
+    db.commit()
+    return {"deleted": True, "id": department_id, "name": name}
+
+
+# ---------------------------------------------------------------------------
+# Course Catalogue & Claiming Management (v1.3 Fix 2)
+# ---------------------------------------------------------------------------
+
+
+class AdminCourseCreateBody(BaseModel):
+    code: str
+    title: str
+    department: str | None = None
+    semester_id: int
+
+
+class AdminCourseReassignBody(BaseModel):
+    tutor_id: int
+
+
+def _admin_course_row(db: Session, course: Course) -> dict:
+    sem = db.get(Semester, course.semester_id)
+    sess = db.get(AcademicSession, sem.session_id) if sem else None
+    tutor = db.get(User, course.tutor_id) if course.tutor_id is not None else None
+    student_count = int(
+        db.scalar(select(func.count(Enrollment.student_id)).where(Enrollment.course_id == course.id))
+        or 0
+    )
+    exam_count = int(
+        db.scalar(select(func.count(Exam.id)).where(Exam.course_id == course.id)) or 0
+    )
+    return {
+        "id": course.id,
+        "code": course.code,
+        "title": course.title,
+        "department": course.department,
+        "semester_id": course.semester_id,
+        "semester_name": sem.name if sem else "",
+        "session_id": sess.id if sess else None,
+        "session_name": sess.name if sess else "",
+        "tutor_id": course.tutor_id,
+        "tutor_name": tutor.full_name if tutor else None,
+        "tutor_email": tutor.email if tutor else None,
+        "claimed": course.tutor_id is not None,
+        "registration_open": bool(course.registration_open),
+        "student_count": student_count,
+        "exam_count": exam_count,
+        "created_at": _iso(course.created_at),
+    }
+
+
+@router.get("/courses")
+def list_admin_courses(
+    session_id: int | None = Query(default=None),
+    semester_id: int | None = Query(default=None),
+    claim_status: str = Query(default="all"),
+    _admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    query = (
+        select(Course)
+        .join(Semester, Semester.id == Course.semester_id)
+        .join(AcademicSession, AcademicSession.id == Semester.session_id)
+    )
+    if semester_id is not None:
+        query = query.where(Course.semester_id == semester_id)
+    if session_id is not None:
+        query = query.where(Semester.session_id == session_id)
+    st = (claim_status or "all").strip().lower()
+    if st == "claimed":
+        query = query.where(Course.tutor_id.is_not(None))
+    elif st == "unclaimed":
+        query = query.where(Course.tutor_id.is_(None))
+    query = query.order_by(AcademicSession.name.desc(), Semester.id.asc(), Course.code.asc())
+    rows = db.scalars(query).all()
+    return {"items": [_admin_course_row(db, c) for c in rows]}
+
+
+@router.post("/courses", status_code=status.HTTP_201_CREATED)
+def create_catalogue_course(
+    body: AdminCourseCreateBody,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    sem = db.get(Semester, body.semester_id)
+    if sem is None:
+        _fail(status.HTTP_404_NOT_FOUND, f"{period_label(get_period_type(db))} not found.")
+
+    code, code_norm = normalize_course_code(body.code)
+    title = (body.title or "").strip()
+    if not code or not code_norm:
+        _fail(status.HTTP_400_BAD_REQUEST, "Course code is required.")
+    if not title:
+        _fail(status.HTTP_400_BAD_REQUEST, "Course title is required.")
+
+    p_label = period_label(get_period_type(db)).lower()
+    existing = db.scalar(
+        select(Course).where(
+            Course.semester_id == body.semester_id,
+            Course.code_norm == code_norm,
+        )
+    )
+    if existing is not None:
+        _fail(
+            status.HTTP_409_CONFLICT,
+            f"A course with code '{existing.code}' already exists in this session and {p_label}.",
+        )
+
+    dept_obj, _ = ensure_department(db, body.department)
+    course = Course(
+        semester_id=body.semester_id,
+        tutor_id=None,
+        code=code,
+        code_norm=code_norm,
+        title=title,
+        department=dept_obj.name if dept_obj is not None else None,
+        registration_open=False,
+    )
+    db.add(course)
+    db.flush()
+    _audit(
+        db,
+        request,
+        admin,
+        "CATALOGUE_COURSE_CREATED",
+        course.code,
+        f"title={course.title}; semester_id={course.semester_id}; unclaimed",
+    )
+    db.commit()
+    db.refresh(course)
+    return _admin_course_row(db, course)
+
+
+@router.post("/courses/{course_id}/release")
+def release_course(
+    course_id: int,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    course = db.get(Course, course_id)
+    if course is None:
+        _fail(status.HTTP_404_NOT_FOUND, "Course not found.")
+    old_tutor = db.get(User, course.tutor_id) if course.tutor_id is not None else None
+    course.tutor_id = None
+    _audit(
+        db,
+        request,
+        admin,
+        "COURSE_RELEASED",
+        course.code,
+        f"Released from {old_tutor.email if old_tutor else 'unclaimed'}",
+    )
+    db.commit()
+    db.refresh(course)
+    return _admin_course_row(db, course)
+
+
+@router.post("/courses/{course_id}/reassign")
+def reassign_course(
+    course_id: int,
+    body: AdminCourseReassignBody,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    course = db.get(Course, course_id)
+    if course is None:
+        _fail(status.HTTP_404_NOT_FOUND, "Course not found.")
+    target = _get_tutor(db, body.tutor_id)
+    if target.status == "ARCHIVED":
+        _fail(status.HTTP_409_CONFLICT, "Cannot assign a course to an archived tutor.")
+
+    # Ensure target tutor is assigned to that semester/term so they can see the course.
+    link = db.get(TutorSemester, (target.id, course.semester_id))
+    if link is None:
+        db.add(TutorSemester(tutor_id=target.id, semester_id=course.semester_id))
+
+    old_tutor = db.get(User, course.tutor_id) if course.tutor_id is not None else None
+    course.tutor_id = target.id
+    _audit(
+        db,
+        request,
+        admin,
+        "COURSE_REASSIGNED",
+        course.code,
+        f"From {old_tutor.email if old_tutor else 'unclaimed'} to {target.email}",
+    )
+    db.commit()
+    db.refresh(course)
+    return _admin_course_row(db, course)
