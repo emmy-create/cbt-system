@@ -25,12 +25,14 @@ def test_health_endpoint() -> None:
 
 def test_home_page_loads() -> None:
     client = TestClient(app)
+    redirect_resp = client.get("/", follow_redirects=False)
+    assert redirect_resp.status_code in (302, 307)
+    assert redirect_resp.headers.get("location") == "/auth/login.html"
+
     response = client.get("/")
     assert response.status_code == 200
-    assert "CBT System - setup OK" in response.text
+    assert "Login" in response.text
     assert "/assets/css/theme.css" in response.text
-    for accent in ("card--navy", "card--green", "card--orange", "card--pink"):
-        assert accent in response.text
 
     css_resp = client.get("/assets/css/theme.css")
     assert css_resp.status_code == 200

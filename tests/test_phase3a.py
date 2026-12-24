@@ -83,8 +83,8 @@ def env(tmp_path, monkeypatch):
         admin_h = _login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
 
         sess = client.post("/api/admin/sessions", json={"name": "2025/2026"}, headers=admin_h).json()
-        sem1_id = next(s["id"] for s in sess["semesters"] if s["name"] == "First")
-        sem2_id = next(s["id"] for s in sess["semesters"] if s["name"] == "Second")
+        sem1_id = next(s["id"] for s in sess["semesters"] if s["name"] == "First Semester")
+        sem2_id = next(s["id"] for s in sess["semesters"] if s["name"] == "Second Semester")
 
         sess_unassigned = client.post(
             "/api/admin/sessions", json={"name": "2026/2027"}, headers=admin_h
@@ -294,7 +294,7 @@ def test_exams_crud_activate_and_edit_blocked_in_session(env):
         json={
             "course_id": course["id"],
             "title": "Mid-Term Test",
-            "type": "Mid-term",
+            "type": "Quiz",
             "duration_minutes": 45,
             "total_marks": 30,
             "pass_mark": 15,
@@ -307,7 +307,7 @@ def test_exams_crud_activate_and_edit_blocked_in_session(env):
         headers=ta.h,
     ).json()
     assert exam["status"] == "INACTIVE"
-    assert exam["type"] == "Mid-term"
+    assert exam["type"] == "Quiz"
 
     # Activate & deactivate
     act = env.client.post(f"/api/tutor/exams/{exam['id']}/activate", headers=ta.h).json()
@@ -344,7 +344,7 @@ def test_exams_crud_activate_and_edit_blocked_in_session(env):
         f"/api/tutor/exams/{exam['id']}",
         json={
             "title": "Mid-Term Updated",
-            "type": "Mid-term",
+            "type": "Quiz",
             "duration_minutes": 60,
             "total_marks": 30,
             "pass_mark": 15,
@@ -364,7 +364,7 @@ def test_exams_crud_activate_and_edit_blocked_in_session(env):
         f"/api/tutor/exams/{exam['id']}",
         json={
             "title": "Mid-Term Updated",
-            "type": "Mid-term",
+            "type": "Quiz",
             "duration_minutes": 60,
             "total_marks": 30,
             "pass_mark": 15,
@@ -533,7 +533,7 @@ def test_students_template_upload_duplicate_skip_filter_and_deletes(env):
         headers=ta.h,
     )
     assert up1.status_code == 200
-    assert up1.json() == {"added": 2, "skipped": 1}
+    assert up1.json() == {"added": 2, "skipped": 1, "departments_added": ["Engineering"]}
 
     # Re-uploading with skip_duplicates=false fails with 409
     up2 = env.client.post(
@@ -634,7 +634,7 @@ def test_results_summary_and_absentees_last_exports(env):
         json={
             "course_id": course["id"],
             "title": "Final Exam",
-            "type": "Final",
+            "type": "Exam",
             "duration_minutes": 60,
             "total_marks": 60,
             "pass_mark": 30,
@@ -711,14 +711,15 @@ def test_results_summary_and_absentees_last_exports(env):
     ]
     assert res["items"][-1]["result"] == "ABSENT"
 
-    # Export This Exam
+    # Export This Exam (v1.3 Fix 3 layout: Results + Summary, 11 columns starting at row 2)
     exp_one = env.client.get(f"/api/tutor/exams/{exam1['id']}/results/export", headers=ta.h)
     assert exp_one.status_code == 200
     wb_one = load_workbook(BytesIO(exp_one.content))
-    ws_one = wb_one.active
-    rows_one = list(ws_one.iter_rows(min_row=6, values_only=True))
+    assert wb_one.sheetnames == ["Results", "Summary"]
+    ws_one = wb_one["Results"]
+    rows_one = list(ws_one.iter_rows(min_row=2, values_only=True))
     assert [r[1] for r in rows_one] == ["CSC/2025/002", "CSC/2025/003", "CSC/2025/001"]
-    assert rows_one[-1][8] == "ABSENT"
+    assert rows_one[-1][9] == "ABSENT"
 
     # Export Selected Students (001 absent + 002 present -> 002 first, 001 last)
     exp_sel = env.client.get(
@@ -728,15 +729,16 @@ def test_results_summary_and_absentees_last_exports(env):
     )
     assert exp_sel.status_code == 200
     wb_sel = load_workbook(BytesIO(exp_sel.content))
-    rows_sel = list(wb_sel.active.iter_rows(min_row=6, values_only=True))
+    assert wb_sel.sheetnames == ["Results", "Summary"]
+    rows_sel = list(wb_sel["Results"].iter_rows(min_row=2, values_only=True))
     assert [r[1] for r in rows_sel] == ["CSC/2025/002", "CSC/2025/001"]
-    assert rows_sel[-1][8] == "ABSENT"
+    assert rows_sel[-1][9] == "ABSENT"
 
     # Export All Exams in Course (one file)
     exp_all = env.client.get(f"/api/tutor/courses/{course['id']}/results/export", headers=ta.h)
     assert exp_all.status_code == 200
     wb_all = load_workbook(BytesIO(exp_all.content))
-    assert wb_all.sheetnames == ["Overview", "CA Test", "Final Exam"]
+    assert wb_all.sheetnames == ["CA Test", "Final Exam", "Combined", "Summary"]
     assert exam2["title"] == "Final Exam"
 
 
@@ -758,6 +760,10 @@ def test_tutor_profile_and_change_password(env):
     )
     assert upd.status_code == 200
     assert upd.json()["full_name"] == "Adaobi Tutor"
+    assert upd.json()["phone"] == "08099999999"
+    # Email and department are read-only for tutors (v1.3 Fix 1)
+    assert upd.json()["email"] == TUTOR_A_EMAIL
+    assert upd.json()["department"] == "Computer Science"
 
     # Too short (< 9 chars) fails
     short_pw = env.client.post(
@@ -796,4 +802,4 @@ def test_tutor_profile_and_change_password(env):
     assert ok.status_code == 200
     assert ok.json()["changed"] is True
 
-    _login(env.client, "adaobi.updated@demo.test", "NewTutorPass123")
+    _login(env.client, TUTOR_A_EMAIL, "NewTutorPass123")

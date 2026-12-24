@@ -327,7 +327,7 @@ def test_v2_to_v3_migration_preserves_data_and_creates_backup(tmp_path: Path) ->
 
     eng = create_engine(f"sqlite:///{db_file.as_posix()}", future=True)
     version = init_db(eng)
-    assert version == CURRENT_SCHEMA_VERSION == 3
+    assert version == CURRENT_SCHEMA_VERSION == 4
 
     # Pre-migration backup was created
     backups = list((tmp_path / "backups").glob("pre_v13_fix2_migration_*.db"))
@@ -336,16 +336,26 @@ def test_v2_to_v3_migration_preserves_data_and_creates_backup(tmp_path: Path) ->
     # Verify schema and preserved data
     insp = inspect(eng)
     assert "departments" in insp.get_table_names()
+    assert "used_owner_resets" in insp.get_table_names()
     course_cols = {c["name"]: c for c in insp.get_columns("courses")}
     assert course_cols["tutor_id"]["nullable"] is True
     assert "code_norm" in course_cols
+    inst_cols = {c["name"] for c in insp.get_columns("institution_settings")}
+    assert "owner_password_hash" in inst_cols
+    assert "period_type" in inst_cols
 
     with eng.connect() as c:
         row = c.execute(select(Course.code, Course.code_norm, Course.tutor_id, Course.title)).one()
         assert row == ("MTH 101", "MTH101", 1, "Algebra")
         depts = [r[0] for r in c.execute(select(Department.name)).all()]
         assert "Mathematics" in depts
-        sv = c.execute(select(SchemaVersion.version).where(SchemaVersion.version == 3)).scalar()
-        assert sv == 3
+        tutor_email = c.execute(select(User.email)).scalar()
+        assert tutor_email == "old@school.test"
+        sess_name = c.execute(select(AcademicSession.name)).scalar()
+        assert sess_name == "2024/2025"
+        sem_name = c.execute(select(Semester.name)).scalar()
+        assert sem_name == "First"
+        sv = c.execute(select(SchemaVersion.version).where(SchemaVersion.version == 4)).scalar()
+        assert sv == 4
 
     eng.dispose()

@@ -141,8 +141,8 @@ def test_seeded_admin_can_call_all_phase2b_endpoints(tmp_path: Path) -> None:
         assert client.get("/api/auth/me", headers=headers).status_code == 200
         dash = client.get("/api/admin/dashboard", headers=headers)
         assert dash.status_code == 200
-        assert dash.json()["tutors"]["total"] == 8
-        assert dash.json()["courses"] == 5
+        assert dash.json()["tutors"]["total"] == 10
+        assert dash.json()["courses"] == 6
 
         sessions = client.get("/api/admin/sessions", headers=headers)
         assert sessions.status_code == 200
