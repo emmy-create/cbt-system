@@ -69,7 +69,6 @@ def _setup_admin(client: TestClient) -> dict[str, str]:
     r = client.post(
         "/api/setup",
         data={
-            "institution_name": "Demo Poly",
             "admin_full_name": "Admin Demo",
             "admin_email": "admin@demo.edu",
             "admin_password": "AdminPassword123",
