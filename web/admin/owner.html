@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owner Access | CBT System</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <div id="app-root">
+    <section class="panel mb-4">
+      <div class="panel__body" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+        <div>
+          <div style="font-weight:700;color:var(--color-navy);">Owner Access Unlocked</div>
+          <div class="field__hint">Licence and Institution Branding are protected. Automatically locks on Close, logout, or 10 idle minutes.</div>
+        </div>
+        <button type="button" class="btn btn--outline" id="btn-owner-close">Close</button>
+      </div>
+    </section>
+
+    <!-- Offline Licence -->
+    <section class="panel" id="owner-licence-panel">
+      <div class="panel__header">
+        <h2 class="panel__title"><span id="icon-owner-licence"></span>Licence</h2>
+        <div class="panel__actions" id="licence-status-badge"></div>
+      </div>
+      <div class="panel__body">
+        <div id="licence-alert" class="alert hidden" role="alert"></div>
+
+        <div class="form-grid mb-4">
+          <div class="field">
+            <label class="field__label">Customer</label>
+            <div class="input" style="background:var(--color-surface-alt);" id="lic-customer">&mdash;</div>
+          </div>
+          <div class="field">
+            <label class="field__label">Edition</label>
+            <div class="input" style="background:var(--color-surface-alt);" id="lic-edition">&mdash;</div>
+          </div>
+          <div class="field">
+            <label class="field__label">Expiry Date</label>
+            <div class="input" style="background:var(--color-surface-alt);" id="lic-expiry">&mdash;</div>
+          </div>
+          <div class="field">
+            <label class="field__label">Limits</label>
+            <div class="input" style="background:var(--color-surface-alt);" id="lic-limits">&mdash;</div>
+          </div>
+        </div>
+
+        <div class="field mb-4">
+          <label class="field__label">Features</label>
+          <div class="input" style="background:var(--color-surface-alt);" id="lic-features">&mdash;</div>
+        </div>
+
+        <div class="field mb-4">
+          <label class="field__label" for="lic-machine-id">Machine ID (send this for offline renewal)</label>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input class="input" type="text" id="lic-machine-id" readonly style="flex:1;min-width:220px;font-family:monospace;">
+            <button type="button" class="btn btn--outline" id="btn-copy-machine-id">Copy</button>
+          </div>
+        </div>
+
+        <form id="form-upload-licence" novalidate>
+          <div class="field">
+            <label class="field__label" for="lic-file-input">Upload / Re-upload Signed Licence File (.lic or .json, max 1 MB)</label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input class="input input--plain" type="file" id="lic-file-input" accept=".lic,.json" style="flex:1;min-width:220px;">
+              <button type="submit" class="btn btn--primary" id="btn-upload-licence">Upload Licence</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <div class="settings-grid">
+      <!-- Institution Branding (Signed in Licence, Read-only) -->
+      <section class="panel">
+        <div class="panel__header">
+          <h2 class="panel__title"><span id="icon-owner-palette"></span>Institution Branding</h2>
+          <div class="panel__actions">
+            <span class="badge badge--neutral" id="brand-source-badge">Locked</span>
+          </div>
+        </div>
+        <div class="panel__body">
+          <p class="field__hint mb-4">
+            School name and logo come directly from the signed licence file and cannot be edited by any admin API or setup wizard.
+            To restore or change them, re-upload the signed licence file above.
+          </p>
+          <div class="field mb-4">
+            <label class="field__label">Institution Name</label>
+            <div class="input" style="background:var(--color-surface-alt);" id="owner-brand-name">&mdash;</div>
+          </div>
+          <div class="field">
+            <label class="field__label">Institution Logo</label>
+            <div class="logo-preview">
+              <div id="owner-brand-logo-slot"></div>
+              <div class="field__hint">PNG or JPG (max 500 KB) embedded inside the signed licence.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Change Owner Password -->
+      <section class="panel">
+        <div class="panel__header">
+          <h2 class="panel__title"><span id="icon-owner-lock"></span>Change owner password</h2>
+        </div>
+        <div class="panel__body">
+          <div id="owner-pw-alert" class="alert hidden" role="alert"></div>
+          <form id="form-owner-change-pw" novalidate>
+            <div class="field">
+              <label class="field__label" for="owner-pw-current">Current Owner Password</label>
+              <input class="input" type="password" id="owner-pw-current" autocomplete="off" required>
+            </div>
+            <div class="field">
+              <label class="field__label" for="owner-pw-new">New Owner Password</label>
+              <input class="input" type="password" id="owner-pw-new" placeholder="Minimum 9 characters" autocomplete="new-password" required>
+            </div>
+            <div class="field">
+              <label class="field__label" for="owner-pw-confirm">Confirm New Owner Password</label>
+              <input class="input" type="password" id="owner-pw-confirm" placeholder="Confirm new password" autocomplete="new-password" required>
+            </div>
+            <button type="submit" class="btn btn--primary mt-2" id="btn-owner-change-pw">
+              Change owner password
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module" src="/assets/js/admin-owner.js"></script>
+</body>
+</html>

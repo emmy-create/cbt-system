@@ -12,7 +12,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from server.app.config import Settings, get_settings
 
 
-CURRENT_SCHEMA_VERSION = 3
+CURRENT_SCHEMA_VERSION = 4
 
 
 class Base(DeclarativeBase):
@@ -298,6 +298,31 @@ def _apply_v3_migration(active_engine: Engine) -> None:
                     )
 
 
+def _apply_v4_migration(active_engine: Engine) -> None:
+    """Apply Fix 4 (v1.3) migration: owner access columns on institution_settings."""
+    inspector = inspect(active_engine)
+    if "institution_settings" not in inspector.get_table_names():
+        return
+    cols = {c["name"] for c in inspector.get_columns("institution_settings")}
+    needed = {
+        "owner_password_hash": "VARCHAR(255)",
+        "owner_failed_attempts": "INTEGER NOT NULL DEFAULT 0",
+        "owner_locked_until": "DATETIME",
+        "owner_session_token_id": "VARCHAR(128)",
+        "owner_last_active_at": "DATETIME",
+    }
+    missing = [name for name in needed if name not in cols]
+    if not missing:
+        return
+    if active_engine.url.get_backend_name() == "sqlite":
+        _backup_sqlite_before_migration(active_engine, prefix="pre_v13_fix4_migration")
+    with active_engine.begin() as conn:
+        for col_name in missing:
+            conn.execute(
+                text(f"ALTER TABLE institution_settings ADD COLUMN {col_name} {needed[col_name]}")
+            )
+
+
 def init_db(target_engine: Engine | None = None) -> int:
     """Create all database tables, run migrations, and record the current schema version."""
     import server.app.models  # noqa: F401  # Register all ORM models on Base.metadata
@@ -312,6 +337,7 @@ def init_db(target_engine: Engine | None = None) -> int:
     Base.metadata.create_all(bind=active_engine)
     _apply_migrations(active_engine)
     _apply_v3_migration(active_engine)
+    _apply_v4_migration(active_engine)
 
     with Session(active_engine) as session:
         existing = session.get(SchemaVersion, CURRENT_SCHEMA_VERSION)
@@ -319,7 +345,7 @@ def init_db(target_engine: Engine | None = None) -> int:
             session.add(
                 SchemaVersion(
                     version=CURRENT_SCHEMA_VERSION,
-                    description="Version 1.3 Fix 2: departments, course catalogue/claiming, period_type mode",
+                    description="Version 1.3 Fix 4: owner access password, lockout, session, used resets",
                 )
             )
             session.commit()

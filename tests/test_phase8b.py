@@ -303,17 +303,19 @@ def test_valid_tampered_wrong_machine_and_expired_licences(tmp_path: Path):
         assert data["customer_name"] == "Fake Test College"
         assert data["allows_writes"] is True
 
-        # Expiring soon accepted with warn_expiring=True
+        # Replacing an active licence without Owner Access is now blocked (Fix 4)
         r = client.post(
             "/api/licence/upload",
             headers=headers,
             files={"file": ("expiring.lic", expiring_lic, "application/json")},
         )
-        assert r.status_code == 200
-        data = r.json()
-        assert data["status"] == "EXPIRING_SOON"
-        assert data["warn_expiring"] is True
-        assert data["allows_writes"] is True
+        assert r.status_code == 403
+
+        # Expiring soon verifies correctly offline with warn_expiring=True
+        exp_info = verify_licence_bytes(expiring_lic, machine_id=mid, public_key_b64=pub_b64)
+        assert exp_info.status == "EXPIRING_SOON"
+        assert exp_info.warn_expiring is True
+        assert exp_info.allows_writes is True
 
     # Audit log records uploads without leaking signature or full payload JSON
     sig_str = json.loads(valid_lic.decode("utf-8"))["signature"]

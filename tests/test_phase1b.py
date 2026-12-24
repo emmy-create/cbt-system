@@ -43,7 +43,7 @@ def _make_settings(tmp_path: Path, *, dev: bool = False, jwt_secret: str | None 
 def _complete_setup(
     client: TestClient,
     *,
-    institution_name: str = "Demo Academy",
+    institution_name: str | None = None,
     primary_colour: str = "#1d4ed8",
     accent_colour: str = "#ffffff",
     admin_full_name: str = "Admin Tester",
@@ -52,13 +52,14 @@ def _complete_setup(
     logo: tuple[str, bytes, str] | None = None,
 ):
     data = {
-        "institution_name": institution_name,
         "primary_colour": primary_colour,
         "accent_colour": accent_colour,
         "admin_full_name": admin_full_name,
         "admin_email": admin_email,
         "admin_password": admin_password,
     }
+    if institution_name is not None:
+        data["institution_name"] = institution_name
     files = {"logo": logo} if logo is not None else None
     return client.post("/api/setup", data=data, files=files)
 
@@ -113,6 +114,8 @@ def test_branding_defaults_setup_once_then_409_and_admin_update(tmp_path: Path, 
             "registration_enabled": True,
             "period_type": "SEMESTER",
             "period_label": "Semester",
+            "branding_locked": True,
+            "branding_source": "locked",
         }
 
         status_resp = client.get("/api/setup/status")
@@ -124,51 +127,56 @@ def test_branding_defaults_setup_once_then_409_and_admin_update(tmp_path: Path, 
         assert short_pw.status_code == 400
         assert "9" in short_pw.json()["detail"]
 
-        # Complete setup with valid PNG logo
+        # Fix 4: setup wizard cannot override school name or upload logo
+        assert _complete_setup(client, institution_name="Northbridge College").status_code == 403
+        assert _complete_setup(client, logo=("logo.png", PNG_BYTES, "image/png")).status_code == 403
+
+        # Complete setup with theme colours only
         created = _complete_setup(
             client,
-            institution_name="Northbridge College",
             primary_colour="#0f294a",
             accent_colour="#f8fafc",
-            logo=("logo.png", PNG_BYTES, "image/png"),
         )
         assert created.status_code == 201
         assert created.json()["branding"]["setup_complete"] is True
-        assert created.json()["branding"]["logo_url"] == "/branding/logo"
+        assert created.json()["branding"]["institution_name"] == "NEW HORIZONS"
+        assert created.json()["branding"]["branding_locked"] is True
 
         # Second setup attempt must return 409
         second = _complete_setup(client, admin_email="other@demo.test")
         assert second.status_code == 409
 
-        # Logo is served from data/branding/
-        logo_resp = client.get("/branding/logo")
-        assert logo_resp.status_code == 200
-        assert logo_resp.content == PNG_BYTES
-
-        # Admin can update branding later
+        # Admin cannot override school name or logo, only theme colours
         login_resp = _login(client, "admin@demo.test", "AdminPass123")
         assert login_resp.status_code == 200
         token = login_resp.json()["access_token"]
+
+        deny_name = client.post(
+            "/api/admin/branding",
+            headers=_auth_header(token),
+            data={"institution_name": "Northbridge University"},
+        )
+        assert deny_name.status_code == 403
+
+        deny_logo = client.post(
+            "/api/admin/branding",
+            headers=_auth_header(token),
+            files={"logo": ("crest.svg", SVG_BYTES, "image/svg+xml")},
+        )
+        assert deny_logo.status_code == 403
 
         upd = client.post(
             "/api/admin/branding",
             headers=_auth_header(token),
             data={
-                "institution_name": "Northbridge University",
                 "primary_colour": "#1e40af",
                 "accent_colour": "#ffffff",
             },
-            files={"logo": ("crest.svg", SVG_BYTES, "image/svg+xml")},
         )
         assert upd.status_code == 200
-        assert upd.json()["institution_name"] == "Northbridge University"
+        assert upd.json()["institution_name"] == "NEW HORIZONS"
         assert upd.json()["primary_colour"] == "#1e40af"
-        assert upd.json()["logo_url"] == "/branding/logo"
-
-        updated_logo = client.get("/branding/logo")
-        assert updated_logo.status_code == 200
-        assert updated_logo.content == SVG_BYTES
-        assert "image/svg+xml" in updated_logo.headers["content-type"]
+        assert upd.json()["branding_locked"] is True
 
 
 def test_logo_type_and_size_checks(tmp_path: Path, monkeypatch) -> None:
@@ -176,31 +184,12 @@ def test_logo_type_and_size_checks(tmp_path: Path, monkeypatch) -> None:
     app = create_app(_make_settings(tmp_path))
 
     with TestClient(app) as client:
-        # Spoofed extension (.png containing text/EXE bytes) must fail
-        fake_png = _complete_setup(
+        # Fix 4: setup wizard refuses any logo upload (logo comes from signed licence only)
+        refused = _complete_setup(
             client,
-            logo=("fake.png", b"MZ-not-a-real-png-image", "image/png"),
+            logo=("photo.jpg", JPG_BYTES, "image/jpeg"),
         )
-        assert fake_png.status_code == 400
-
-        # Script inside SVG must fail
-        xss_svg = _complete_setup(
-            client,
-            logo=("bad.svg", b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', "image/svg+xml"),
-        )
-        assert xss_svg.status_code == 400
-
-        # Oversized file (> 1 MB) must fail
-        oversized = _complete_setup(
-            client,
-            logo=("big.jpg", JPG_BYTES + (b"\x00" * (1024 * 1024)), "image/jpeg"),
-        )
-        assert oversized.status_code == 400
-
-        # Valid JPG succeeds
-        ok = _complete_setup(client, logo=("photo.jpg", JPG_BYTES, "image/jpeg"))
-        assert ok.status_code == 201
-        assert client.get("/branding/logo").content == JPG_BYTES
+        assert refused.status_code == 403
 
 
 def test_login_generic_errors_lockout_unlock_and_status_blocks(tmp_path: Path, monkeypatch) -> None:
@@ -376,7 +365,7 @@ def test_role_guards_and_audit_log_filters_and_paging(tmp_path: Path, monkeypatc
         client.post(
             "/api/admin/branding",
             headers=_auth_header(admin_token),
-            data={"institution_name": "Updated Inst"},
+            data={"primary_colour": "#0f294a"},
         )
 
         audit_all = client.get("/api/admin/audit?page=1&page_size=50", headers=_auth_header(admin_token))

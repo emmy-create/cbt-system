@@ -31,17 +31,11 @@ form.addEventListener("submit", async (event) => {
   setAlert(alertEl, "");
 
   const fd = new FormData();
-  fd.append("institution_name", document.getElementById("inst-name").value.trim());
   fd.append("primary_colour", primaryInput.value.trim());
   fd.append("accent_colour", accentInput.value.trim());
   fd.append("admin_full_name", document.getElementById("admin-name").value.trim());
   fd.append("admin_email", document.getElementById("admin-email").value.trim());
   fd.append("admin_password", document.getElementById("admin-password").value);
-
-  const fileInput = document.getElementById("setup-logo");
-  if (fileInput.files && fileInput.files[0]) {
-    fd.append("logo", fileInput.files[0]);
-  }
 
   submitBtn.disabled = true;
   submitBtn.textContent = "Completing setup...";

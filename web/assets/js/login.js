@@ -141,10 +141,72 @@ formStaff.addEventListener("submit", async (event) => {
   }
 });
 
+async function checkPublicLicence() {
+  const panel = document.getElementById("licence-recovery-panel");
+  if (!panel) return;
+  try {
+    const lic = await apiRequest("/api/licence/public-status", { auth: false, redirectOn401: false });
+    if (lic && lic.allows_writes) {
+      panel.classList.add("hidden");
+      return;
+    }
+    document.getElementById("lic-rec-title").textContent = `Licence ${lic?.status_label || "Required"}`;
+    document.getElementById("lic-rec-message").textContent = lic?.message || "A valid signed licence is required.";
+    document.getElementById("lic-rec-machine-id").value = lic?.machine_id || "";
+    panel.classList.remove("hidden");
+
+    document.getElementById("btn-lic-rec-copy")?.addEventListener("click", async () => {
+      const inp = document.getElementById("lic-rec-machine-id");
+      const val = (inp?.value || "").trim();
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+      } catch (_err) {
+        inp.select();
+        document.execCommand("copy");
+      }
+      const msg = document.getElementById("lic-rec-upload-msg");
+      if (msg) msg.textContent = "Machine ID copied.";
+    });
+
+    document.getElementById("form-lic-rec-upload")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("lic-rec-file");
+      const msg = document.getElementById("lic-rec-upload-msg");
+      const file = fileInput?.files && fileInput.files[0];
+      if (!file) {
+        if (msg) msg.textContent = "Please choose a .lic or .json licence file.";
+        return;
+      }
+      const fd = new FormData();
+      fd.append("file", file);
+      const btn = document.getElementById("btn-lic-rec-upload");
+      if (btn) btn.disabled = true;
+      try {
+        await apiRequest("/api/licence/upload", {
+          method: "POST",
+          body: fd,
+          auth: false,
+          redirectOn401: false,
+        });
+        if (msg) msg.textContent = "Licence activated! Reloading...";
+        window.setTimeout(() => window.location.reload(), 600);
+      } catch (err) {
+        if (msg) msg.textContent = err.message;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  } catch (_err) {
+    // Keep login usable if public licence check fails.
+  }
+}
+
 async function init() {
   const branding = await loadBranding();
   document.title = `Login | ${branding.institution_name} CBT`;
   renderLogo(branding);
+  await checkPublicLicence();
 
   const collectorLinkWrap = document.getElementById("collector-link-wrap");
   if (collectorLinkWrap && branding.registration_enabled === false) {
