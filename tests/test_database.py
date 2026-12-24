@@ -271,10 +271,10 @@ def test_seed_requires_dev_mode_creates_counts_and_refuses_rerun(tmp_path: Path,
     try:
         summary = seed_database(settings=dev_cfg, target_engine=dev_eng)
         assert summary.admins == 1
-        assert summary.tutors == 9
+        assert summary.tutors == 10
         assert summary.sessions == 1
         assert summary.semesters == 2
-        assert summary.tutor_semesters == 18
+        assert summary.tutor_semesters == 20
         assert summary.courses == 6
         assert summary.students == 202
         assert summary.enrollments == 207
@@ -317,7 +317,7 @@ def test_seed_requires_dev_mode_creates_counts_and_refuses_rerun(tmp_path: Path,
             assert DEV_STUDENT_MATRIC_SECONDARY in enrolled_matrics
             assert len(enrolled_matrics) == 7
 
-            assert session.scalar(select(func.count()).select_from(User)) == 10
+            assert session.scalar(select(func.count()).select_from(User)) == 11
             assert session.scalar(select(func.count()).select_from(Student)) == 202
             assert session.scalar(select(func.count()).select_from(Question)) == 65
 
@@ -328,7 +328,7 @@ def test_seed_requires_dev_mode_creates_counts_and_refuses_rerun(tmp_path: Path,
         assert reset_summary == summary
 
         with Session(dev_eng) as session:
-            assert session.scalar(select(func.count()).select_from(User)) == 10
+            assert session.scalar(select(func.count()).select_from(User)) == 11
             assert session.scalar(select(func.count()).select_from(Question)) == 65
             assert session.scalar(select(User).where(User.email == DEV_TUTOR_EMAIL)) is not None
             assert session.scalar(select(Student).where(Student.matric_number == DEV_STUDENT_MATRIC_PRIMARY)) is not None

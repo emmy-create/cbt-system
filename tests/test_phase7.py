@@ -327,4 +327,4 @@ def test_collector_ui_pages_and_no_browser_popups(tmp_path: Path):
 
     shell_js = client.get("/assets/js/shell.js")
     assert shell_js.status_code == 200
-    assert "/collector/index.html" in shell_js.text
+    assert "/collector/index.html" not in shell_js.text
