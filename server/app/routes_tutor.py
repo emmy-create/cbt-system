@@ -64,11 +64,9 @@ SUBMITTED_STATES = ("SUBMITTED", "AUTO_SUBMITTED")
 IN_SESSION_STATES = ("IN_PROGRESS", "PAUSED")
 VALID_EXAM_TYPES = {
     "CA": "CA",
-    "MID-TERM": "Mid-term",
-    "MIDTERM": "Mid-term",
-    "FINAL": "Final",
     "QUIZ": "Quiz",
     "ASSIGNMENT": "Assignment",
+    "EXAM": "Exam",
 }
 VALID_QUESTION_TYPES = {"MULTIPLE_CHOICE", "TRUE_FALSE"}
 VALID_MC_OPTIONS = {"A", "B", "C", "D"}
@@ -342,9 +340,11 @@ class BulkDeleteStudentsRequest(BaseModel):
 
 class ProfileUpdateRequest(BaseModel):
     full_name: str
-    email: str
-    department: str | None = None
     phone: str | None = None
+    # Accepted for backwards compatibility but strictly ignored by the server:
+    email: str | None = None
+    department: str | None = None
+    role: str | None = None
 
 
 class TutorChangePasswordRequest(BaseModel):
@@ -700,7 +700,7 @@ def _normalize_exam_type(raw: str) -> str:
     if cleaned not in VALID_EXAM_TYPES:
         _fail(
             status.HTTP_400_BAD_REQUEST,
-            "Exam type must be one of: CA, Mid-term, Final, Quiz, Assignment.",
+            "Exam type must be one of: CA, Quiz, Assignment, Exam.",
         )
     return VALID_EXAM_TYPES[cleaned]
 
@@ -2225,25 +2225,13 @@ def update_profile(
     current_user: User = Depends(require_tutor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Update the logged-in tutor's own profile."""
+    """Update the logged-in tutor's own profile (only full_name and phone)."""
     full_name = payload.full_name.strip()
     if not full_name:
         _fail(status.HTTP_400_BAD_REQUEST, "Full name is required.")
 
-    email_err = validate_email(payload.email)
-    if email_err is not None:
-        _fail(status.HTTP_400_BAD_REQUEST, email_err)
-    email = normalize_email(payload.email)
-
-    conflict = db.scalar(
-        select(User).where(User.email == email, User.id != current_user.id)
-    )
-    if conflict is not None:
-        _fail(status.HTTP_409_CONFLICT, "That email address is already in use.")
-
+    # Tutors may only change Full Name and Phone; email, department, and role are ignored.
     current_user.full_name = full_name
-    current_user.email = email
-    current_user.department = _clean(payload.department)
     current_user.phone = _clean(payload.phone)
 
     record_audit(

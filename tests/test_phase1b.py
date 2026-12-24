@@ -110,6 +110,7 @@ def test_branding_defaults_setup_once_then_409_and_admin_update(tmp_path: Path, 
             "primary_colour": "#1d4ed8",
             "accent_colour": "#ffffff",
             "setup_complete": False,
+            "registration_enabled": True,
         }
 
         status_resp = client.get("/api/setup/status")

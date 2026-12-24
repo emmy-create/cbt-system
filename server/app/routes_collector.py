@@ -17,6 +17,7 @@ from server.app.models import (
     AcademicSession,
     Course,
     Enrollment,
+    InstitutionSettings,
     Semester,
     Student,
     utc_now,
@@ -37,6 +38,15 @@ class CollectorRegisterRequest(BaseModel):
     other_names: str
     department: str
     level: int
+
+
+def _ensure_registration_open(db: Session) -> None:
+    inst = db.scalar(select(InstitutionSettings).limit(1))
+    if inst is not None and not inst.registration_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registration is closed",
+        )
 
 
 def _get_open_course_or_403(db: Session, course_id: int) -> tuple[Course, Semester, AcademicSession]:
@@ -78,6 +88,7 @@ def _clean_required_text(value: str, label: str, max_length: int) -> str:
 @router.get("/courses")
 def list_open_courses(db: Session = Depends(get_db)) -> dict[str, Any]:
     """List only courses where the tutor turned registration open."""
+    _ensure_registration_open(db)
     rows = db.execute(
         select(Course, Semester, AcademicSession)
         .join(Semester, Course.semester_id == Semester.id)
@@ -109,6 +120,7 @@ def check_matric(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Normalise matric and check if already registered for an open course."""
+    _ensure_registration_open(db)
     course, _semester, _academic_session = _get_open_course_or_403(db, course_id)
     normalized = normalize_matric(matric_number)
     if not normalized:
@@ -146,6 +158,7 @@ def register_student(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Register a student into an open course immediately."""
+    _ensure_registration_open(db)
     client_ip = get_client_ip(request)
     rate_limiter = request.app.state.collector_rate_limiter
     if not rate_limiter.allow(client_ip):

@@ -40,8 +40,6 @@ async function init() {
         method: "PUT",
         body: {
           full_name: document.getElementById("prof-full-name").value.trim(),
-          email: document.getElementById("prof-email").value.trim(),
-          department: document.getElementById("prof-department").value.trim() || null,
           phone: document.getElementById("prof-phone").value.trim() || null,
         },
       });

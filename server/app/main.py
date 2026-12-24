@@ -5,8 +5,8 @@ from contextlib import asynccontextmanager
 import logging
 import time
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import sessionmaker
 import uvicorn
@@ -216,6 +216,20 @@ def create_app(
     application.include_router(network_assist_router)
     application.include_router(collector_router)
     application.include_router(student_router)
+
+    @application.get("/", include_in_schema=False)
+    @application.get("/index.html", include_in_schema=False)
+    def root_redirect() -> RedirectResponse:
+        return RedirectResponse(url="/auth/login.html", status_code=302)
+
+    @application.get("/__dev/preview", include_in_schema=False)
+    def dev_preview():
+        if not cfg.dev:
+            raise HTTPException(status_code=404, detail="Not found")
+        preview_path = cfg.web_dir / "preview.html"
+        if not preview_path.is_file():
+            raise HTTPException(status_code=404, detail="Preview page not found")
+        return FileResponse(path=preview_path, media_type="text/html")
 
     if cfg.web_dir.exists():
         application.mount(

@@ -61,6 +61,7 @@ class InstitutionSettings(Base):
     )
     release_secret: Mapped[str] = mapped_column(String(128), nullable=False)
     cloud_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    registration_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
 class User(Base):

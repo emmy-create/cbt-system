@@ -40,6 +40,19 @@ function normalizeMatricLocal(raw) {
   return String(raw ?? "").trim().toUpperCase();
 }
 
+matricInput.addEventListener("input", () => {
+  const pos = matricInput.selectionStart;
+  const upper = matricInput.value.toUpperCase();
+  if (matricInput.value !== upper) {
+    matricInput.value = upper;
+    try {
+      matricInput.setSelectionRange(pos, pos);
+    } catch (_err) {
+      // Ignore selection errors.
+    }
+  }
+});
+
 function showStep(step) {
   formCheck.classList.toggle("hidden", step !== 1);
   formDetails.classList.toggle("hidden", step !== 2);
@@ -217,6 +230,18 @@ btnAnother.addEventListener("click", async () => {
 
 async function start() {
   await initBranding();
+  try {
+    const branding = await apiRequest("/api/branding", { auth: false, redirectOn401: false });
+    if (branding && branding.registration_enabled === false) {
+      formCheck.classList.add("hidden");
+      formDetails.classList.add("hidden");
+      successPanel.classList.add("hidden");
+      setAlert(alertEl, "Registration is closed", "error");
+      return;
+    }
+  } catch (_err) {
+    // Fall through to courses check which also enforces the master switch.
+  }
   await loadOpenCourses();
   showStep(1);
 }

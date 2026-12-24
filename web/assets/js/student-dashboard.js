@@ -25,13 +25,20 @@ function renderLogo(branding) {
   }
 }
 
+function examTypeLabel(rawType) {
+  const t = String(rawType || "Exam").trim();
+  return t || "Exam";
+}
+
 function renderExamCard(exam) {
   const card = document.createElement("article");
   card.className = "student-exam-card" + (exam.is_submitted ? " student-exam-card--submitted" : "");
+  const typeLabel = examTypeLabel(exam.type);
+  const startLabel = exam.attempt_id ? `Resume ${typeLabel}` : `Start ${typeLabel}`;
 
   const actionHtml = exam.is_submitted
     ? `<div class="student-submitted-pill">Submitted</div>`
-    : `<button type="button" class="student-start-btn" data-exam-id="${exam.id}">${exam.attempt_id ? "&#9654; Resume Exam" : "&#9654; Start Exam"}</button>`;
+    : `<button type="button" class="student-start-btn" data-exam-id="${exam.id}">&#9654; ${escapeHtml(startLabel)}</button>`;
 
   const instrHtml = exam.instructions
     ? `<div class="student-exam-card__instructions">&#128203; ${escapeHtml(exam.instructions)}</div>`
@@ -78,7 +85,8 @@ function renderExamCard(exam) {
 
 async function handleStartExam(exam) {
   setAlert(alertEl, "");
-  const label = exam.attempt_id ? "Resume Exam" : "Start Exam";
+  const typeLabel = examTypeLabel(exam.type);
+  const label = exam.attempt_id ? `Resume ${typeLabel}` : `Start ${typeLabel}`;
   const confirmed = await confirmDialog({
     title: `${label}?`,
     message: exam.attempt_id

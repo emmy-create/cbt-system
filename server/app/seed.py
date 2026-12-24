@@ -41,6 +41,9 @@ DEV_ADMIN_PASSWORD = "123456789"
 DEV_TUTOR_EMAIL = "tutor@cbt.com"
 DEV_TUTOR_NAME = "Test Tutor"
 DEV_TUTOR_PASSWORD = "123456789"
+DEV_TUTOR2_EMAIL = "tutor2@cbt.com"
+DEV_TUTOR2_NAME = "Empty Tutor"
+DEV_TUTOR2_PASSWORD = "123456789"
 DEV_STUDENT_MATRIC_PRIMARY = "25/ENG08/001"
 DEV_STUDENT_MATRIC_SECONDARY = "00/ABC00/002"
 DEV_TEST_COURSE_CODE = "TST101"
@@ -176,6 +179,20 @@ def seed_database(
         )
         session.add(test_tutor)
         tutors_by_email[test_tutor.email] = test_tutor
+
+        # Second dev tutor assigned to the session/semesters with NO courses, students or exams.
+        empty_tutor = User(
+            role="TUTOR",
+            email=DEV_TUTOR2_EMAIL,
+            full_name=DEV_TUTOR2_NAME,
+            department="General Studies",
+            phone="555-0198",
+            password_hash=hash_password(DEV_TUTOR2_PASSWORD),
+            password_prompt_pending=False,
+            status="ACTIVE",
+        )
+        session.add(empty_tutor)
+        tutors_by_email[empty_tutor.email] = empty_tutor
 
         academic_session = AcademicSession(name=DEFAULT_SESSION_NAME)
         session.add(academic_session)
@@ -339,7 +356,7 @@ def seed_database(
             exam = Exam(
                 course_id=course.id,
                 title=f"{code} Assessment",
-                type="Mid-term",
+                type="Exam",
                 duration_minutes=45,
                 total_marks=total_marks,
                 pass_mark=round(total_marks * 0.5, 2),
