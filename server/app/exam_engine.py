@@ -139,13 +139,13 @@ def build_attempt_orders(
         else:
             keys = [
                 k
-                for k, val in (
-                    ("A", q.option_a),
-                    ("B", q.option_b),
-                    ("C", q.option_c),
-                    ("D", q.option_d),
+                for k, text_val, img_val in (
+                    ("A", q.option_a, q.option_a_image),
+                    ("B", q.option_b, q.option_b_image),
+                    ("C", q.option_c, q.option_c_image),
+                    ("D", q.option_d, q.option_d_image),
                 )
-                if val is not None and str(val).strip() != ""
+                if (text_val is not None and str(text_val).strip() != "") or bool(img_val)
             ]
             if exam.shuffle_options and len(keys) > 1:
                 rng.shuffle(keys)
@@ -161,11 +161,19 @@ def serialize_question_for_student(
     saved_option: str | None = None,
 ) -> dict[str, Any]:
     """Serialize a question for a student client without ever exposing correct_option."""
+    from server.app.question_images import image_url_for
+
     text_by_key = {
         "A": question.option_a,
         "B": question.option_b,
         "C": question.option_c or "",
         "D": question.option_d or "",
+    }
+    image_by_key = {
+        "A": question.option_a_image,
+        "B": question.option_b_image,
+        "C": question.option_c_image,
+        "D": question.option_d_image,
     }
     options = []
     for idx, orig_key in enumerate(option_keys):
@@ -175,6 +183,9 @@ def serialize_question_for_student(
                 "label": label,
                 "key": orig_key,
                 "text": text_by_key.get(orig_key, ""),
+                "image_url": image_url_for(
+                    question.id, orig_key.lower(), image_by_key.get(orig_key)
+                ),
             }
         )
     return {
@@ -182,6 +193,7 @@ def serialize_question_for_student(
         "id": question.id,
         "type": question.type,
         "text": question.text,
+        "image_url": image_url_for(question.id, "question", question.image_path),
         "marks": question.marks,
         "options": options,
         "selected_option": saved_option,

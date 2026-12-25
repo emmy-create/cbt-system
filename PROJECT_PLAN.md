@@ -1,7 +1,7 @@
 # PROJECT_PLAN.md — Computer-Based Testing (CBT) System
 
 Working product name: **NEW HORIZONS CBT** (default only; the name and logo are set per institution at first run).
-Plan version: 1.3 (where Section 17 differs from an earlier section, Section 17 wins). Owner: Emmy. This file is the single source of truth. If a chat message conflicts with this file, ask the owner, then update this file.
+Plan version: 1.4 (where Section 17 or 18 differs from an earlier section, the newer section wins). Owner: Emmy. This file is the single source of truth. If a chat message conflicts with this file, ask the owner, then update this file.
 
 ---
 
@@ -303,6 +303,7 @@ Done when: server installs on a clean Windows PC with one installer, a licence f
 
 ## 16. Change log
 
+- v1.4 (Images on exam questions — first part): Added optional PNG/JPG images (max 2 MB each, real magic-byte file type check) on questions and answer options A–D, supporting image-only, text-only, or combined options. Added authorised image-serving endpoint (Tutor own exams, Student active attempt only, Admin denied `403`), click-to-zoom without selecting answers on small and large screens (browser & Electron), shuffle-safe option image pairing, offline storage in `data/question_images/`, zip-based backup & restore bundling DB + images (backwards compatible with `.sqlite3` backups), and schema v5 migration.
 - v1.3 (Fix 2 - Departments, course claiming, and Semester/Term mode): Added `departments` table with case- and extra-space-insensitive uniqueness (`name_norm`), Admin Departments page (add, rename, delete blocked while in use), tutor quick-add (`Add new department...`), Department drop-downs across New/Edit Tutor, New Course, student registration, and Excel upload (unknown uploaded departments are added and reported in the summary), with placeholder `"e.g. Computer Science"`. Added course catalogue & claiming: nullable `courses.tutor_id` (unclaimed while `NULL`), `courses.code_norm` unique per session/period, Admin Course Catalogue page (create, release, reassign), tutor New Course pick-from-catalogue or create flow, and duplicate code refusal. Added `institution_settings.period_type` (`SEMESTER` default / `TERM`) switchable in Admin Settings; new sessions create 2 semesters or 3 terms accordingly while existing sessions keep their periods, and labels/headings/dropdowns/reports use the active word (`Semester` or `Term`). Safe SQLite-backed migration bumped `schema_version` to `3`.
 - v1.3 (Fix 1 - UI and flow fixes): Root `/` and `/index.html` redirect straight to login (`/auth/login.html`); card preview moved to dev-only `/__dev/preview` (`CBT_DEV=1`). Removed Student Collector link from Admin sidebar so registration stays a separate public page. Added a Student Registration master ON/OFF switch in Admin Settings (`institution_settings.registration_enabled`, audit-logged) that hides the login link and refuses collector API calls with `"Registration is closed"` when OFF. Updated registration notice text verbatim and confirmed course dropdown lists only open courses. Tutor My Profile locks Email, Department, and Role read-only in both UI and server (`PUT /api/tutor/profile` ignores them; only Full Name and Phone update). Exam types updated to `CA`, `Quiz`, `Assignment`, `Exam` only (migrating legacy `Mid-term`/`Midterm`/`Final` rows to `Exam` safely after taking a SQLite backup); Create/Edit Exam shows read-only Session/Semester; Student start button, confirmation dialog, and exam header display the exam type (`"Start CA"`, `"Start Quiz"`, `"Start Assignment"`, `"Start Exam"`). Added upper-case-as-you-type matric input normalisation on student login and registration. Added dev seed tutor `tutor2@cbt.com` (password `123456789`) assigned to a session/semester with no courses, students, or exams to verify empty state. Applied shared accent stripe to all Admin/Tutor `.panel` cards and removed card hover lift effects.
 - v1.2: Data is separated per session and semester; transfers have two modes (Additional Role box for an existing tutor, records become the account of an empty new tutor); password change is optional everywhere; ownership note updated.
@@ -338,3 +339,19 @@ Done when: server installs on a clean Windows PC with one installer, a licence f
 - School name and logo are inside the signed licence. A school admin cannot change them; re-entering the original licence restores them.
 - The owner password is first set, and later reset, only with a signed file from the owner's licence tool. No default password, no backdoor.
 - The unlicensed or expired screen still shows the machine ID and accepts a signed licence file.
+
+---
+
+## 18. Version 1.4 requirements
+
+### Images on exam questions (first part)
+- Tutor question editor supports uploading, previewing, replacing, and removing an image on the question and on each answer option (A–D).
+- Allowed formats: PNG or JPG only, verified by real file content (magic bytes), not just extension. Maximum 2 MB each.
+- An answer option may be image-only, text-only, or both. Empty options (neither text nor image) are rejected when required or selected as the correct answer.
+- Student exam screen (browser and Electron client) renders images clearly on small screens with click-to-zoom that does not select the answer.
+- Option shuffling keeps each image paired with its option.
+- Images work offline from local server storage (`data/question_images/`), are included in local backups and restore, and are served only to authorised users:
+  - Tutor (including Additional Role holder) for owned exams only.
+  - Student only for an active (`IN_PROGRESS`/`PAUSED`) attempt containing that question.
+  - Admin is denied (`403`) and can never see questions or question images.
+- Existing questions and Excel/TXT question uploads continue working unchanged.
