@@ -34,7 +34,15 @@ from server.app.catalog_helpers import (
     period_label,
 )
 from server.app.licensing import ensure_licence_allows_write, ensure_student_limit
-from server.app.deps import get_client_ip, get_db, require_tutor
+from server.app.deps import get_client_ip, get_db, get_settings_dep, require_tutor
+from server.app.question_images import (
+    SLOT_TO_COLUMN,
+    collect_question_image_names,
+    delete_question_image_file,
+    image_url_for,
+    normalize_slot,
+    read_and_save_question_image,
+)
 from server.app.models import (
     AcademicSession,
     AccountTransfer,
@@ -1151,10 +1159,14 @@ def delete_exam(
     current_user: User = Depends(require_tutor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Delete an exam."""
+    """Delete an exam and clean up any stored question images."""
     effective_account, is_additional_role = _resolve_tutor_account(db, current_user, account_id)
     exam = _get_owned_exam(db, exam_id, effective_account)
     title = exam.title
+    questions = list(db.scalars(select(Question).where(Question.exam_id == exam.id)).all())
+    image_names: list[str] = []
+    for q in questions:
+        image_names.extend(collect_question_image_names(q))
     db.delete(exam)
     _audit(
         db,
@@ -1167,6 +1179,9 @@ def delete_exam(
         request=request,
     )
     db.commit()
+    settings = request.app.state.settings
+    for fname in image_names:
+        delete_question_image_file(settings, fname)
     return {"deleted": True, "exam_id": exam_id}
 
 
@@ -1185,6 +1200,7 @@ def _validate_question_data(
     option_d: str | None,
     correct_option: str,
     marks: float,
+    existing_images: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
     norm_type = q_type.strip().upper().replace(" ", "_")
     if norm_type not in VALID_QUESTION_TYPES:
@@ -1193,20 +1209,28 @@ def _validate_question_data(
     if not clean_text:
         raise ValueError("Question text is required.")
 
+    img = existing_images or {}
     opt_a = _clean(option_a)
     opt_b = _clean(option_b)
     opt_c = _clean(option_c)
     opt_d = _clean(option_d)
 
+    has_a = bool(opt_a) or bool(img.get("a"))
+    has_b = bool(opt_b) or bool(img.get("b"))
+    has_c = bool(opt_c) or bool(img.get("c"))
+    has_d = bool(opt_d) or bool(img.get("d"))
+
     if norm_type == "TRUE_FALSE":
-        opt_a = opt_a or "True"
-        opt_b = opt_b or "False"
+        opt_a = opt_a or ("True" if not img.get("a") else "")
+        opt_b = opt_b or ("False" if not img.get("b") else "")
         opt_c = None
         opt_d = None
         valid_opts = VALID_TF_OPTIONS
     else:
-        if not opt_a or not opt_b:
-            raise ValueError("Option A and Option B are required.")
+        if not has_a or not has_b:
+            raise ValueError("Option A and Option B are required (text or image).")
+        opt_a = opt_a or ""
+        opt_b = opt_b or ""
         valid_opts = VALID_MC_OPTIONS
 
     corr = correct_option.strip().upper()
@@ -1215,9 +1239,9 @@ def _validate_question_data(
             f"Correct option must be one of {', '.join(sorted(valid_opts))} for {norm_type}."
         )
     if norm_type == "MULTIPLE_CHOICE":
-        if corr == "C" and not opt_c:
+        if corr == "C" and not has_c:
             raise ValueError("Correct option is C, but Option C is empty.")
-        if corr == "D" and not opt_d:
+        if corr == "D" and not has_d:
             raise ValueError("Correct option is D, but Option D is empty.")
 
     if marks <= 0:
@@ -1245,6 +1269,11 @@ def _question_dict(q: Question) -> dict[str, Any]:
         "option_b": q.option_b,
         "option_c": q.option_c,
         "option_d": q.option_d,
+        "image_url": image_url_for(q.id, "question", q.image_path),
+        "option_a_image_url": image_url_for(q.id, "a", q.option_a_image),
+        "option_b_image_url": image_url_for(q.id, "b", q.option_b_image),
+        "option_c_image_url": image_url_for(q.id, "c", q.option_c_image),
+        "option_d_image_url": image_url_for(q.id, "d", q.option_d_image),
         "correct_option": q.correct_option,
         "marks": q.marks,
     }
@@ -1385,6 +1414,12 @@ def update_question(
             option_d=payload.option_d,
             correct_option=payload.correct_option,
             marks=payload.marks,
+            existing_images={
+                "a": q.option_a_image,
+                "b": q.option_b_image,
+                "c": q.option_c_image,
+                "d": q.option_d_image,
+            },
         )
     except ValueError as exc:
         _fail(status.HTTP_400_BAD_REQUEST, str(exc))
@@ -1414,10 +1449,11 @@ def delete_question(
     current_user: User = Depends(require_tutor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Delete a question."""
+    """Delete a question and clean up any stored images."""
     effective_account, is_additional_role = _resolve_tutor_account(db, current_user, account_id)
     q = _get_owned_question(db, question_id, effective_account)
     exam_id = q.exam_id
+    image_names = collect_question_image_names(q)
     db.delete(q)
     _audit(
         db,
@@ -1430,7 +1466,104 @@ def delete_question(
         request=request,
     )
     db.commit()
+    settings = request.app.state.settings
+    for fname in image_names:
+        delete_question_image_file(settings, fname)
     return {"deleted": True, "question_id": question_id}
+
+
+@router.post("/questions/{question_id}/images/{slot}")
+async def upload_question_image(
+    question_id: int,
+    slot: str,
+    request: Request,
+    file: UploadFile = File(...),
+    account_id: int | None = Query(default=None),
+    current_user: User = Depends(require_tutor),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Upload or replace a PNG/JPG image (max 2 MB) on a question or option A-D."""
+    effective_account, is_additional_role = _resolve_tutor_account(db, current_user, account_id)
+    q = _get_owned_question(db, question_id, effective_account)
+    norm_slot = normalize_slot(slot)
+    if q.type == "TRUE_FALSE" and norm_slot in {"c", "d"}:
+        _fail(
+            status.HTTP_400_BAD_REQUEST,
+            "Options C and D are not used for TRUE_FALSE questions.",
+        )
+
+    settings = request.app.state.settings
+    new_filename = await read_and_save_question_image(file, settings)
+    col_name = SLOT_TO_COLUMN[norm_slot]
+    old_filename = getattr(q, col_name, None)
+    setattr(q, col_name, new_filename)
+
+    _audit(
+        db,
+        actor=current_user,
+        effective_account=effective_account,
+        is_additional_role=is_additional_role,
+        action="TUTOR_UPLOAD_QUESTION_IMAGE",
+        target=f"question:{q.id}:{norm_slot}",
+        detail=f"{'Replaced' if old_filename else 'Uploaded'} image for question {q.id} ({norm_slot})",
+        request=request,
+    )
+    db.commit()
+    db.refresh(q)
+    if old_filename and old_filename != new_filename:
+        delete_question_image_file(settings, old_filename)
+    return _question_dict(q)
+
+
+@router.delete("/questions/{question_id}/images/{slot}")
+def remove_question_image(
+    question_id: int,
+    slot: str,
+    request: Request,
+    account_id: int | None = Query(default=None),
+    current_user: User = Depends(require_tutor),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Remove an image from a question or option A-D (refuse if it leaves a required option empty)."""
+    effective_account, is_additional_role = _resolve_tutor_account(db, current_user, account_id)
+    q = _get_owned_question(db, question_id, effective_account)
+    norm_slot = normalize_slot(slot)
+    col_name = SLOT_TO_COLUMN[norm_slot]
+    old_filename = getattr(q, col_name, None)
+
+    if not old_filename:
+        return _question_dict(q)
+
+    # Prevent leaving required options or the correct option completely empty.
+    if norm_slot in {"a", "b", "c", "d"}:
+        opt_text = (getattr(q, f"option_{norm_slot}", None) or "").strip()
+        if not opt_text:
+            if norm_slot in {"a", "b"}:
+                _fail(
+                    status.HTTP_400_BAD_REQUEST,
+                    f"Option {norm_slot.upper()} has no text. Add text before removing its image.",
+                )
+            if (q.correct_option or "").strip().upper() == norm_slot.upper():
+                _fail(
+                    status.HTTP_400_BAD_REQUEST,
+                    f"Option {norm_slot.upper()} is the correct answer and has no text. Add text or change the correct answer first.",
+                )
+
+    setattr(q, col_name, None)
+    _audit(
+        db,
+        actor=current_user,
+        effective_account=effective_account,
+        is_additional_role=is_additional_role,
+        action="TUTOR_REMOVE_QUESTION_IMAGE",
+        target=f"question:{q.id}:{norm_slot}",
+        detail=f"Removed image for question {q.id} ({norm_slot})",
+        request=request,
+    )
+    db.commit()
+    db.refresh(q)
+    delete_question_image_file(request.app.state.settings, old_filename)
+    return _question_dict(q)
 
 
 @router.get("/questions/template.xlsx")

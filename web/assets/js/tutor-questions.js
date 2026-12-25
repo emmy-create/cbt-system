@@ -1,6 +1,6 @@
 // Tutor Questions page controller: CRUD, Excel template/upload, TXT upload, Bulk Create.
 
-import { apiDownload, apiRequest, buildQuery } from "./api.js";
+import { apiDownload, apiRequest, buildQuery, getToken } from "./api.js";
 import {
   getAccountIdFromUrl,
   getQueryParam,
@@ -31,10 +31,81 @@ B: False
 ANSWER: A
 MARKS: 1`;
 
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+let cardBlobUrls = [];
+
+function revokeCardBlobUrls() {
+  cardBlobUrls.forEach((u) => URL.revokeObjectURL(u));
+  cardBlobUrls = [];
+}
+
+async function fetchAuthImageObjectUrl(url) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) return null;
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
+function hydrateCardImages(container) {
+  container.querySelectorAll("img[data-auth-src]").forEach(async (img) => {
+    const src = img.getAttribute("data-auth-src");
+    if (!src) return;
+    try {
+      const objUrl = await fetchAuthImageObjectUrl(src);
+      if (objUrl) {
+        cardBlobUrls.push(objUrl);
+        img.src = objUrl;
+      } else {
+        img.alt = "Image unavailable";
+      }
+    } catch (_err) {
+      img.alt = "Image unavailable";
+    }
+  });
+}
+
+function validateClientImageFile(file) {
+  if (!file) return "Please choose an image file.";
+  const name = (file.name || "").toLowerCase();
+  const type = (file.type || "").toLowerCase();
+  const okExt = name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg");
+  const okMime = !type || type === "image/png" || type === "image/jpeg";
+  if (!okExt && !okMime) {
+    return "Only PNG or JPG images are allowed.";
+  }
+  if (file.size === 0) {
+    return "Selected image file is empty.";
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return "Image file exceeds the 2 MB maximum size.";
+  }
+  return "";
+}
+
+function buildImageEditorHtml(slot, label) {
+  return `
+    <div class="q-img-editor" data-img-slot="${slot}">
+      <input class="hidden" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" data-img-input="${slot}">
+      <div class="q-img-editor__preview hidden" data-img-preview="${slot}">
+        <img alt="${escapeHtml(label)} preview" data-img-el="${slot}">
+      </div>
+      <div class="q-img-editor__actions">
+        <button type="button" class="btn btn--outline btn--sm" data-img-pick="${slot}">Upload Image</button>
+        <button type="button" class="btn btn--danger btn--sm hidden" data-img-remove="${slot}">Remove Image</button>
+        <span class="q-img-editor__hint">PNG/JPG, max 2 MB</span>
+      </div>
+    </div>
+  `;
+}
+
 function renderQuestions(data) {
   const totalsEl = document.getElementById("questions-totals");
   const listEl = document.getElementById("questions-list");
   const items = data.items || [];
+  revokeCardBlobUrls();
 
   totalsEl.textContent = `${data.total_questions ?? items.length} question(s) \u2022 ${data.total_marks ?? 0} marks total`;
 
@@ -46,11 +117,15 @@ function renderQuestions(data) {
   listEl.innerHTML = items
     .map((q, idx) => {
       const opts = [
-        { key: "A", val: q.option_a },
-        { key: "B", val: q.option_b },
-        { key: "C", val: q.option_c },
-        { key: "D", val: q.option_d },
-      ].filter((o) => o.val !== null && o.val !== undefined && String(o.val).trim() !== "");
+        { key: "A", val: q.option_a, img: q.option_a_image_url },
+        { key: "B", val: q.option_b, img: q.option_b_image_url },
+        { key: "C", val: q.option_c, img: q.option_c_image_url },
+        { key: "D", val: q.option_d, img: q.option_d_image_url },
+      ].filter(
+        (o) =>
+          (o.val !== null && o.val !== undefined && String(o.val).trim() !== "") ||
+          Boolean(o.img)
+      );
 
       return `
       <article class="question-card">
@@ -66,12 +141,17 @@ function renderQuestions(data) {
           </div>
         </div>
         <p class="question-card__text">${escapeHtml(q.text)}</p>
-        <div class="question-options">
+        ${q.image_url ? `<img class="q-img-thumb" alt="Question image" data-auth-src="${escapeHtml(q.image_url)}">` : ""}
+        <div class="question-options" style="${q.image_url ? "margin-top:10px;" : ""}">
           ${opts
             .map(
               (o) => `
               <div class="question-option ${q.correct_option === o.key ? "is-correct" : ""}">
-                <strong>${o.key}:</strong> ${escapeHtml(o.val)} ${q.correct_option === o.key ? "&#10003;" : ""}
+                <div>
+                  <strong>${o.key}:</strong> ${o.val ? escapeHtml(o.val) : `<span class="text-muted">(image only)</span>`}
+                  ${q.correct_option === o.key ? "&#10003;" : ""}
+                </div>
+                ${o.img ? `<img class="q-img-thumb q-img-thumb--option" alt="Option ${o.key} image" data-auth-src="${escapeHtml(o.img)}">` : ""}
               </div>`
             )
             .join("")}
@@ -79,6 +159,8 @@ function renderQuestions(data) {
       </article>`;
     })
     .join("");
+
+  hydrateCardImages(listEl);
 
   listEl.querySelectorAll("[data-edit-q]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -114,6 +196,28 @@ function renderQuestions(data) {
 function openQuestionModal(q = null) {
   const isEdit = Boolean(q);
   const currentType = q?.type || "MULTIPLE_CHOICE";
+  const imageSlots = ["question", "a", "b", "c", "d"];
+  const existingUrls = {
+    question: q?.image_url || null,
+    a: q?.option_a_image_url || null,
+    b: q?.option_b_image_url || null,
+    c: q?.option_c_image_url || null,
+    d: q?.option_d_image_url || null,
+  };
+  const pendingFiles = { question: null, a: null, b: null, c: null, d: null };
+  const removedSlots = { question: false, a: false, b: false, c: false, d: false };
+  const modalBlobUrls = [];
+
+  const cleanupModalBlobs = () => {
+    modalBlobUrls.forEach((u) => URL.revokeObjectURL(u));
+    modalBlobUrls.length = 0;
+  };
+
+  const hasImageForSlot = (slot) => {
+    if (pendingFiles[slot]) return true;
+    if (removedSlots[slot]) return false;
+    return Boolean(existingUrls[slot]);
+  };
 
   const modal = openModal({
     title: isEdit ? "Edit Question" : "Add Question",
@@ -136,23 +240,28 @@ function openQuestionModal(q = null) {
         <div class="field">
           <label class="field__label" for="q-text">Question Text</label>
           <textarea class="textarea" id="q-text" rows="3" placeholder="Enter question text..." required>${escapeHtml(q?.text || "")}</textarea>
+          ${buildImageEditorHtml("question", "Question")}
         </div>
         <div class="form-grid" id="q-options-grid">
           <div class="field">
-            <label class="field__label" for="q-opt-a">Option A</label>
-            <input class="input" id="q-opt-a" type="text" value="${escapeHtml(q?.option_a ?? (currentType === "TRUE_FALSE" ? "True" : ""))}" required>
+            <label class="field__label" for="q-opt-a">Option A (text, image, or both)</label>
+            <input class="input" id="q-opt-a" type="text" value="${escapeHtml(q?.option_a ?? (currentType === "TRUE_FALSE" ? "True" : ""))}">
+            ${buildImageEditorHtml("a", "Option A")}
           </div>
           <div class="field">
-            <label class="field__label" for="q-opt-b">Option B</label>
-            <input class="input" id="q-opt-b" type="text" value="${escapeHtml(q?.option_b ?? (currentType === "TRUE_FALSE" ? "False" : ""))}" required>
+            <label class="field__label" for="q-opt-b">Option B (text, image, or both)</label>
+            <input class="input" id="q-opt-b" type="text" value="${escapeHtml(q?.option_b ?? (currentType === "TRUE_FALSE" ? "False" : ""))}">
+            ${buildImageEditorHtml("b", "Option B")}
           </div>
           <div class="field" data-mc-only>
-            <label class="field__label" for="q-opt-c">Option C</label>
+            <label class="field__label" for="q-opt-c">Option C (optional)</label>
             <input class="input" id="q-opt-c" type="text" value="${escapeHtml(q?.option_c || "")}">
+            ${buildImageEditorHtml("c", "Option C")}
           </div>
           <div class="field" data-mc-only>
-            <label class="field__label" for="q-opt-d">Option D</label>
+            <label class="field__label" for="q-opt-d">Option D (optional)</label>
             <input class="input" id="q-opt-d" type="text" value="${escapeHtml(q?.option_d || "")}">
+            ${buildImageEditorHtml("d", "Option D")}
           </div>
         </div>
         <div class="field">
@@ -167,41 +276,136 @@ function openQuestionModal(q = null) {
       </form>
     `,
     buttons: [
-      { label: "Cancel", className: "btn--outline", onClick: ({ close }) => close() },
+      {
+        label: "Cancel",
+        className: "btn--outline",
+        onClick: ({ close }) => {
+          cleanupModalBlobs();
+          close();
+        },
+      },
       {
         label: isEdit ? "Save Changes" : "Add Question",
         className: "btn--primary",
         onClick: async ({ close, errorEl, buttonEl }) => {
           const type = document.getElementById("q-type").value;
+          const optA = document.getElementById("q-opt-a").value.trim();
+          const optB = document.getElementById("q-opt-b").value.trim();
+          const optC = type === "TRUE_FALSE" ? "" : document.getElementById("q-opt-c").value.trim();
+          const optD = type === "TRUE_FALSE" ? "" : document.getElementById("q-opt-d").value.trim();
+          const correctOption = document.getElementById("q-correct").value;
+
           const payload = {
             type,
             text: document.getElementById("q-text").value.trim(),
-            option_a: document.getElementById("q-opt-a").value.trim(),
-            option_b: document.getElementById("q-opt-b").value.trim(),
-            option_c: type === "TRUE_FALSE" ? null : document.getElementById("q-opt-c").value.trim() || null,
-            option_d: type === "TRUE_FALSE" ? null : document.getElementById("q-opt-d").value.trim() || null,
-            correct_option: document.getElementById("q-correct").value,
+            option_a: optA,
+            option_b: optB,
+            option_c: type === "TRUE_FALSE" ? null : optC || null,
+            option_d: type === "TRUE_FALSE" ? null : optD || null,
+            correct_option: correctOption,
             marks: Number(document.getElementById("q-marks").value),
           };
           if (!payload.text) {
             setAlert(errorEl, "Question text is required.", "error");
             return;
           }
+          if (type === "MULTIPLE_CHOICE") {
+            if (!optA && !hasImageForSlot("a")) {
+              setAlert(errorEl, "Option A needs text or an image.", "error");
+              return;
+            }
+            if (!optB && !hasImageForSlot("b")) {
+              setAlert(errorEl, "Option B needs text or an image.", "error");
+              return;
+            }
+            if (correctOption === "C" && !optC && !hasImageForSlot("c")) {
+              setAlert(errorEl, "Option C is the correct answer, so it needs text or an image.", "error");
+              return;
+            }
+            if (correctOption === "D" && !optD && !hasImageForSlot("d")) {
+              setAlert(errorEl, "Option D is the correct answer, so it needs text or an image.", "error");
+              return;
+            }
+          }
+
           buttonEl.disabled = true;
           try {
+            let targetQuestionId = q?.id;
             if (isEdit) {
-              await apiRequest(`/api/tutor/questions/${q.id}${buildQuery({ account_id: accountId })}`, {
+              // Upload new images BEFORE clearing text-only checks if an option is switching to image-only.
+              for (const slot of imageSlots) {
+                if (type === "TRUE_FALSE" && (slot === "c" || slot === "d")) continue;
+                if (pendingFiles[slot]) {
+                  const fd = new FormData();
+                  fd.append("file", pendingFiles[slot]);
+                  await apiRequest(
+                    `/api/tutor/questions/${targetQuestionId}/images/${slot}${buildQuery({ account_id: accountId })}`,
+                    { method: "POST", body: fd }
+                  );
+                }
+              }
+              await apiRequest(`/api/tutor/questions/${targetQuestionId}${buildQuery({ account_id: accountId })}`, {
                 method: "PUT",
                 body: payload,
               });
+              for (const slot of imageSlots) {
+                if (removedSlots[slot] && !pendingFiles[slot] && existingUrls[slot]) {
+                  await apiRequest(
+                    `/api/tutor/questions/${targetQuestionId}/images/${slot}${buildQuery({ account_id: accountId })}`,
+                    { method: "DELETE" }
+                  );
+                }
+              }
               showToast("Question updated.", "success");
             } else {
-              await apiRequest(`/api/tutor/exams/${examId}/questions${buildQuery({ account_id: accountId })}`, {
-                method: "POST",
-                body: payload,
-              });
+              // For brand new questions that have image-only options, send a placeholder space
+              // only if needed, then immediately upload images and update to clean empty text.
+              const tempPayload = { ...payload };
+              const imageOnlySlots = [];
+              if (type === "MULTIPLE_CHOICE") {
+                for (const key of ["a", "b"]) {
+                  if (!tempPayload[`option_${key}`] && pendingFiles[key]) {
+                    tempPayload[`option_${key}`] = "(image)";
+                    imageOnlySlots.push(key);
+                  }
+                }
+                if (correctOption === "C" && !tempPayload.option_c && pendingFiles.c) {
+                  tempPayload.option_c = "(image)";
+                  imageOnlySlots.push("c");
+                }
+                if (correctOption === "D" && !tempPayload.option_d && pendingFiles.d) {
+                  tempPayload.option_d = "(image)";
+                  imageOnlySlots.push("d");
+                }
+              }
+
+              const created = await apiRequest(
+                `/api/tutor/exams/${examId}/questions${buildQuery({ account_id: accountId })}`,
+                { method: "POST", body: tempPayload }
+              );
+              targetQuestionId = created.id;
+
+              for (const slot of imageSlots) {
+                if (type === "TRUE_FALSE" && (slot === "c" || slot === "d")) continue;
+                if (pendingFiles[slot]) {
+                  const fd = new FormData();
+                  fd.append("file", pendingFiles[slot]);
+                  await apiRequest(
+                    `/api/tutor/questions/${targetQuestionId}/images/${slot}${buildQuery({ account_id: accountId })}`,
+                    { method: "POST", body: fd }
+                  );
+                }
+              }
+
+              if (imageOnlySlots.length > 0) {
+                await apiRequest(
+                  `/api/tutor/questions/${targetQuestionId}${buildQuery({ account_id: accountId })}`,
+                  { method: "PUT", body: payload }
+                );
+              }
               showToast("Question added.", "success");
             }
+            cleanupModalBlobs();
             close();
             await loadQuestions();
           } catch (err) {
@@ -212,6 +416,66 @@ function openQuestionModal(q = null) {
         },
       },
     ],
+  });
+
+  const syncSlotUi = (slot, objectUrl = null) => {
+    const previewWrap = modal.bodyEl.querySelector(`[data-img-preview="${slot}"]`);
+    const imgEl = modal.bodyEl.querySelector(`[data-img-el="${slot}"]`);
+    const pickBtn = modal.bodyEl.querySelector(`[data-img-pick="${slot}"]`);
+    const removeBtn = modal.bodyEl.querySelector(`[data-img-remove="${slot}"]`);
+    const hasImg = hasImageForSlot(slot);
+
+    if (hasImg) {
+      if (objectUrl) imgEl.src = objectUrl;
+      previewWrap.classList.remove("hidden");
+      removeBtn.classList.remove("hidden");
+      pickBtn.textContent = "Replace Image";
+    } else {
+      imgEl.removeAttribute("src");
+      previewWrap.classList.add("hidden");
+      removeBtn.classList.add("hidden");
+      pickBtn.textContent = "Upload Image";
+    }
+  };
+
+  imageSlots.forEach((slot) => {
+    const input = modal.bodyEl.querySelector(`[data-img-input="${slot}"]`);
+    const pickBtn = modal.bodyEl.querySelector(`[data-img-pick="${slot}"]`);
+    const removeBtn = modal.bodyEl.querySelector(`[data-img-remove="${slot}"]`);
+
+    pickBtn.addEventListener("click", () => input.click());
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const errMsg = validateClientImageFile(file);
+      if (errMsg) {
+        input.value = "";
+        showToast(errMsg, "error");
+        return;
+      }
+      pendingFiles[slot] = file;
+      removedSlots[slot] = false;
+      const objUrl = URL.createObjectURL(file);
+      modalBlobUrls.push(objUrl);
+      syncSlotUi(slot, objUrl);
+    });
+    removeBtn.addEventListener("click", () => {
+      pendingFiles[slot] = null;
+      removedSlots[slot] = true;
+      input.value = "";
+      syncSlotUi(slot);
+    });
+
+    if (existingUrls[slot]) {
+      fetchAuthImageObjectUrl(existingUrls[slot])
+        .then((objUrl) => {
+          if (objUrl && !removedSlots[slot] && !pendingFiles[slot]) {
+            modalBlobUrls.push(objUrl);
+            syncSlotUi(slot, objUrl);
+          }
+        })
+        .catch(() => {});
+    }
   });
 
   const typeSelect = modal.bodyEl.querySelector("#q-type");

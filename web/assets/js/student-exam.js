@@ -1,7 +1,7 @@
 // Student Exam Taking controller (Phase 4, plain ES module).
 // Unsent answers are kept ONLY in an in-memory retry map — never written to disk/storage.
 
-import { apiRequest } from "./api.js";
+import { apiRequest, getToken } from "./api.js";
 import { requireStudent } from "./auth.js";
 import { confirmDialog, escapeHtml, setAlert } from "./ui.js";
 
@@ -46,10 +46,88 @@ let lastViolationMs = 0;
 let unbindClientViolation = null;
 const VIOLATION_DEBOUNCE_MS = 1200;
 
-// In-memory ONLY: confirmed answers from server, and pending unsent retries.
+// In-memory ONLY: confirmed answers from server, pending unsent retries, and blob image cache.
 const confirmedAnswers = new Map(); // question_id -> original_option_key
 const pendingSelection = new Map(); // question_id -> original_option_key (UI selection waiting for server)
 const retryQueue = new Map(); // question_id -> original_option_key (unsent retries)
+const imageBlobCache = new Map(); // image_url -> objectURL (in-memory only)
+
+let lightboxEl = null;
+let lightboxImgEl = null;
+
+function ensureImageLightbox() {
+  if (lightboxEl) return;
+  lightboxEl = document.createElement("div");
+  lightboxEl.id = "exam-image-lightbox";
+  lightboxEl.className = "image-lightbox hidden";
+  lightboxEl.setAttribute("role", "dialog");
+  lightboxEl.setAttribute("aria-modal", "true");
+  lightboxEl.setAttribute("aria-label", "Image preview");
+  lightboxEl.innerHTML = `
+    <div class="image-lightbox__dialog">
+      <button type="button" class="btn btn--secondary btn--sm image-lightbox__close" id="btn-close-lightbox">Close</button>
+      <img class="image-lightbox__img" id="lightbox-img" alt="Zoomed image">
+    </div>
+  `;
+  document.body.appendChild(lightboxEl);
+  lightboxImgEl = lightboxEl.querySelector("#lightbox-img");
+
+  const closeLightbox = () => {
+    lightboxEl.classList.add("hidden");
+    lightboxImgEl.removeAttribute("src");
+  };
+
+  lightboxEl.querySelector("#btn-close-lightbox").addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    closeLightbox();
+  });
+  lightboxEl.addEventListener("click", (ev) => {
+    if (ev.target === lightboxEl) closeLightbox();
+  });
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && lightboxEl && !lightboxEl.classList.contains("hidden")) {
+      closeLightbox();
+    }
+  });
+}
+
+function openImageLightbox(src, altText = "Zoomed image") {
+  if (!src) return;
+  ensureImageLightbox();
+  lightboxImgEl.src = src;
+  lightboxImgEl.alt = altText;
+  lightboxEl.classList.remove("hidden");
+}
+
+async function getExamImageObjectUrl(url) {
+  if (!url) return null;
+  if (imageBlobCache.has(url)) return imageBlobCache.get(url);
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) return null;
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  imageBlobCache.set(url, objUrl);
+  return objUrl;
+}
+
+function attachExamImage(imgEl, url, altText) {
+  imgEl.alt = altText;
+  imgEl.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (imgEl.src) openImageLightbox(imgEl.src, altText);
+  });
+  getExamImageObjectUrl(url)
+    .then((objUrl) => {
+      if (objUrl) imgEl.src = objUrl;
+    })
+    .catch(() => {
+      imgEl.alt = "Image unavailable (check connection)";
+    });
+}
 
 function formatTime(totalSec) {
   const safe = Math.max(0, Math.floor(totalSec));
@@ -116,6 +194,24 @@ function renderQuestion() {
   qTypeBadgeEl.textContent = formatQuestionType(q.type);
   qTextEl.textContent = q.text;
 
+  // Render optional question image cleanly (click to zoom).
+  const existingQImg = document.getElementById("q-image-wrap");
+  if (existingQImg) existingQImg.remove();
+  if (q.image_url) {
+    const wrap = document.createElement("div");
+    wrap.id = "q-image-wrap";
+    wrap.className = "exam-q-image-wrap";
+    const img = document.createElement("img");
+    img.className = "exam-q-image";
+    attachExamImage(img, q.image_url, `Question ${q.number} image`);
+    const hint = document.createElement("span");
+    hint.className = "exam-img-zoom-hint";
+    hint.textContent = "Click image to zoom";
+    wrap.appendChild(img);
+    wrap.appendChild(hint);
+    qTextEl.insertAdjacentElement("afterend", wrap);
+  }
+
   const confirmedKey = confirmedAnswers.get(q.id) || null;
   const pendingKey = pendingSelection.get(q.id) || null;
   const activeKey = pendingKey || confirmedKey;
@@ -129,11 +225,49 @@ function renderQuestion() {
     const isConfirmed = confirmedKey === opt.key && !pendingKey;
     if (isSelected) btn.classList.add("is-selected");
 
-    btn.innerHTML = `
-      <span class="exam-option__key">${escapeHtml(opt.label)}</span>
-      <span class="exam-option__text">${escapeHtml(opt.text)}</span>
-      ${isConfirmed ? `<span class="exam-option__state">Saved</span>` : isSelected && pendingKey ? `<span class="exam-option__state" style="color:var(--status-warning-text);">Saving...</span>` : ""}
-    `;
+    const keySpan = document.createElement("span");
+    keySpan.className = "exam-option__key";
+    keySpan.textContent = opt.label;
+    btn.appendChild(keySpan);
+
+    const contentWrap = document.createElement("span");
+    contentWrap.className = "exam-option__content";
+    if (opt.text && String(opt.text).trim() !== "") {
+      const textSpan = document.createElement("span");
+      textSpan.className = "exam-option__text";
+      textSpan.textContent = opt.text;
+      contentWrap.appendChild(textSpan);
+    }
+    if (opt.image_url) {
+      const img = document.createElement("img");
+      img.className = "exam-option__image";
+      attachExamImage(img, opt.image_url, `Option ${opt.label} image`);
+      contentWrap.appendChild(img);
+      const hint = document.createElement("span");
+      hint.className = "exam-img-zoom-hint";
+      hint.textContent = "Click image to zoom";
+      hint.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (img.src) openImageLightbox(img.src, `Option ${opt.label} image`);
+      });
+      contentWrap.appendChild(hint);
+    }
+    btn.appendChild(contentWrap);
+
+    if (isConfirmed) {
+      const stateSpan = document.createElement("span");
+      stateSpan.className = "exam-option__state";
+      stateSpan.textContent = "Saved";
+      btn.appendChild(stateSpan);
+    } else if (isSelected && pendingKey) {
+      const stateSpan = document.createElement("span");
+      stateSpan.className = "exam-option__state";
+      stateSpan.style.color = "var(--status-warning-text)";
+      stateSpan.textContent = "Saving...";
+      btn.appendChild(stateSpan);
+    }
+
     btn.addEventListener("click", () => selectOption(q.id, opt.key));
     qOptionsEl.appendChild(btn);
   });

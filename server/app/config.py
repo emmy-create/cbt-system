@@ -77,6 +77,10 @@ class Settings:
     def branding_dir(self) -> Path:
         return self.data_dir / "branding"
 
+    @property
+    def question_images_dir(self) -> Path:
+        return self.data_dir / "question_images"
+
 
 def get_or_create_server_id(settings: Settings) -> str:
     """Return a persistent unique server ID from env or data/server_id.txt."""

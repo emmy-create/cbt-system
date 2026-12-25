@@ -327,7 +327,7 @@ def test_v2_to_v3_migration_preserves_data_and_creates_backup(tmp_path: Path) ->
 
     eng = create_engine(f"sqlite:///{db_file.as_posix()}", future=True)
     version = init_db(eng)
-    assert version == CURRENT_SCHEMA_VERSION == 4
+    assert version == CURRENT_SCHEMA_VERSION == 5
 
     # Pre-migration backup was created
     backups = list((tmp_path / "backups").glob("pre_v13_fix2_migration_*.db"))
@@ -355,7 +355,7 @@ def test_v2_to_v3_migration_preserves_data_and_creates_backup(tmp_path: Path) ->
         assert sess_name == "2024/2025"
         sem_name = c.execute(select(Semester.name)).scalar()
         assert sem_name == "First"
-        sv = c.execute(select(SchemaVersion.version).where(SchemaVersion.version == 4)).scalar()
-        assert sv == 4
+        sv = c.execute(select(SchemaVersion.version).where(SchemaVersion.version == 5)).scalar()
+        assert sv == 5
 
     eng.dispose()

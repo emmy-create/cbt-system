@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import logging
 from pathlib import Path
+import shutil
 import sqlite3
+import zipfile
 from typing import Any
 
 from sqlalchemy import Engine, func, select
@@ -108,6 +110,74 @@ def has_active_exam_session(db: Session) -> bool:
     return count > 0
 
 
+def _images_archive_for_db_file(db_backup_path: Path) -> Path:
+    """Return companion images zip path for a given .sqlite3 backup file."""
+    return db_backup_path.with_name(f"{db_backup_path.stem}.images.zip")
+
+
+def _backup_question_images(settings: Settings, archive_path: Path) -> int:
+    """Zip all files from question_images_dir into archive_path. Returns count."""
+    images_dir = settings.question_images_dir
+    files = (
+        sorted(p for p in images_dir.iterdir() if p.is_file())
+        if images_dir.exists() and images_dir.is_dir()
+        else []
+    )
+    if not files:
+        if archive_path.exists():
+            try:
+                archive_path.unlink()
+            except OSError:
+                pass
+        return 0
+
+    archive_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive_path, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for fp in files:
+            zf.write(fp, arcname=fp.name)
+    return len(files)
+
+
+def _restore_question_images(settings: Settings, archive_path: Path) -> int:
+    """Replace question_images_dir contents from a backup zip archive safely."""
+    images_dir = settings.question_images_dir
+    images_dir.mkdir(parents=True, exist_ok=True)
+
+    if not archive_path.exists() or not archive_path.is_file():
+        return 0
+
+    resolved_dir = images_dir.resolve()
+    # Clear existing image files before extracting backup snapshot.
+    for existing in list(images_dir.iterdir()):
+        if existing.is_file():
+            try:
+                existing.unlink()
+            except OSError:
+                pass
+        elif existing.is_dir():
+            shutil.rmtree(existing, ignore_errors=True)
+
+    restored = 0
+    with zipfile.ZipFile(archive_path, mode="r") as zf:
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            member_name = Path(info.filename).name
+            if not member_name or member_name != info.filename:
+                logger.warning("Skipping unsafe image entry in backup archive: %s", info.filename)
+                continue
+            dest = (resolved_dir / member_name).resolve()
+            try:
+                dest.relative_to(resolved_dir)
+            except ValueError:
+                logger.warning("Skipping out-of-dir image entry in backup archive: %s", info.filename)
+                continue
+            with zf.open(info, "r") as src, dest.open("wb") as out:
+                shutil.copyfileobj(src, out)
+            restored += 1
+    return restored
+
+
 def prune_old_backups(
     db: Session,
     backups_dir: Path,
@@ -135,6 +205,9 @@ def prune_old_backups(
             resolved.relative_to(resolved_dir)
             if resolved.exists() and resolved.is_file():
                 resolved.unlink()
+            img_zip = _images_archive_for_db_file(resolved)
+            if img_zip.exists() and img_zip.is_file():
+                img_zip.unlink()
         except (OSError, ValueError):
             logger.warning("Could not remove old backup file for backup id=%s", item.id)
         db.delete(item)
@@ -166,6 +239,7 @@ def create_backup(
 
     _sqlite_online_backup(db_path, dst_path)
     _verify_sqlite_file(dst_path)
+    _backup_question_images(settings, _images_archive_for_db_file(dst_path))
 
     record = Backup(
         path=dst_path.name,
@@ -196,6 +270,9 @@ def delete_backup(db: Session, settings: Settings, backup_id: int) -> str:
         file_path = resolve_backup_file(record, settings)
         if file_path.exists() and file_path.is_file():
             file_path.unlink()
+        img_zip = _images_archive_for_db_file(file_path)
+        if img_zip.exists() and img_zip.is_file():
+            img_zip.unlink()
     except BackupNotFoundError:
         pass
 
@@ -251,6 +328,7 @@ def restore_backup(
 
     _sqlite_online_backup(target_path, db_path)
     init_db(db_engine)
+    restored_images = _restore_question_images(settings, _images_archive_for_db_file(target_path))
 
     # Re-register the safety backup metadata in the restored database so it stays visible.
     with session_factory() as db:
@@ -270,10 +348,16 @@ def restore_backup(
         prune_old_backups(db, settings.backups_dir, keep=MAX_BACKUPS_TO_KEEP)
         db.commit()
 
-    logger.info("Restored database from backup: %s (safety backup: %s)", target_name, safety_name)
+    logger.info(
+        "Restored database from backup: %s (safety backup: %s, images restored: %s)",
+        target_name,
+        safety_name,
+        restored_images,
+    )
     return {
         "restored_from": target_name,
         "safety_backup": safety_name,
+        "images_restored": restored_images,
     }
 
 
@@ -281,11 +365,16 @@ def serialize_backup(record: Backup, settings: Settings) -> dict[str, Any]:
     """Serialize a Backup DB record with file size and existence check."""
     size_bytes = 0
     exists = False
+    has_images = False
     try:
         file_path = resolve_backup_file(record, settings)
         if file_path.exists() and file_path.is_file():
             size_bytes = file_path.stat().st_size
             exists = True
+            img_zip = _images_archive_for_db_file(file_path)
+            if img_zip.exists() and img_zip.is_file():
+                has_images = True
+                size_bytes += img_zip.stat().st_size
     except BackupNotFoundError:
         pass
 
@@ -297,6 +386,7 @@ def serialize_backup(record: Backup, settings: Settings) -> dict[str, Any]:
         "created_at": record.created_at.isoformat() if record.created_at else None,
         "size_bytes": size_bytes,
         "exists": exists,
+        "has_images": has_images,
     }
 
 

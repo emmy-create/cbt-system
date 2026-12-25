@@ -39,6 +39,7 @@ from server.app.routes_licensing import router as licensing_router
 from server.app.routes_monitor import router as monitor_router
 from server.app.routes_network_assist import router as network_assist_router
 from server.app.routes_owner import router as owner_router
+from server.app.routes_question_images import router as question_images_router
 from server.app.routes_student import router as student_router
 from server.app.routes_tutor import router as tutor_router
 
@@ -216,6 +217,7 @@ def create_app(
     application.include_router(licensing_router)
     application.include_router(owner_router)
     application.include_router(tutor_router)
+    application.include_router(question_images_router)
     application.include_router(monitor_router)
     application.include_router(network_assist_router)
     application.include_router(collector_router)

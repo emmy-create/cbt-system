@@ -15,6 +15,7 @@ from server.app.backups import (
     BackupError,
     BackupNotFoundError,
     MAX_BACKUPS_TO_KEEP,
+    _images_archive_for_db_file,
     create_backup,
     delete_backup,
     has_active_exam_session,
@@ -116,6 +117,41 @@ def download_backup(
     )
 
 
+@router.get("/{backup_id}/images.zip")
+def download_backup_images(
+    backup_id: int,
+    request: Request,
+    _admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    """Download the companion question-images zip archive for a backup."""
+    settings = request.app.state.settings
+    record = db.get(Backup, backup_id)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Backup not found.",
+        )
+    try:
+        db_file_path = resolve_backup_file(record, settings)
+    except BackupNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    img_zip = _images_archive_for_db_file(db_file_path)
+    if not img_zip.exists() or not img_zip.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No question images archive exists for this backup.",
+        )
+    return FileResponse(
+        path=str(img_zip),
+        media_type="application/zip",
+        filename=img_zip.name,
+    )
+
+
 @router.post("/{backup_id}/restore")
 def restore_from_backup(
     backup_id: int,
@@ -163,6 +199,7 @@ def restore_from_backup(
         "restored": True,
         "restored_from": result["restored_from"],
         "safety_backup": result["safety_backup"],
+        "images_restored": result.get("images_restored", 0),
         "message": (
             f"Database restored from {result['restored_from']}. "
             f"Safety backup saved as {result['safety_backup']}."

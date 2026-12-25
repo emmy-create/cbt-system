@@ -12,7 +12,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from server.app.config import Settings, get_settings
 
 
-CURRENT_SCHEMA_VERSION = 4
+CURRENT_SCHEMA_VERSION = 5
 
 
 class Base(DeclarativeBase):
@@ -323,6 +323,31 @@ def _apply_v4_migration(active_engine: Engine) -> None:
             )
 
 
+def _apply_v5_migration(active_engine: Engine) -> None:
+    """Apply v1.4 migration: image filename columns on questions."""
+    inspector = inspect(active_engine)
+    if "questions" not in inspector.get_table_names():
+        return
+    cols = {c["name"] for c in inspector.get_columns("questions")}
+    needed = {
+        "image_path": "VARCHAR(255)",
+        "option_a_image": "VARCHAR(255)",
+        "option_b_image": "VARCHAR(255)",
+        "option_c_image": "VARCHAR(255)",
+        "option_d_image": "VARCHAR(255)",
+    }
+    missing = [name for name in needed if name not in cols]
+    if not missing:
+        return
+    if active_engine.url.get_backend_name() == "sqlite":
+        _backup_sqlite_before_migration(active_engine, prefix="pre_v14_images_migration")
+    with active_engine.begin() as conn:
+        for col_name in missing:
+            conn.execute(
+                text(f"ALTER TABLE questions ADD COLUMN {col_name} {needed[col_name]}")
+            )
+
+
 def init_db(target_engine: Engine | None = None) -> int:
     """Create all database tables, run migrations, and record the current schema version."""
     import server.app.models  # noqa: F401  # Register all ORM models on Base.metadata
@@ -338,6 +363,7 @@ def init_db(target_engine: Engine | None = None) -> int:
     _apply_migrations(active_engine)
     _apply_v3_migration(active_engine)
     _apply_v4_migration(active_engine)
+    _apply_v5_migration(active_engine)
 
     with Session(active_engine) as session:
         existing = session.get(SchemaVersion, CURRENT_SCHEMA_VERSION)
@@ -345,7 +371,7 @@ def init_db(target_engine: Engine | None = None) -> int:
             session.add(
                 SchemaVersion(
                     version=CURRENT_SCHEMA_VERSION,
-                    description="Version 1.3 Fix 4: owner access password, lockout, session, used resets",
+                    description="Version 1.4: optional PNG/JPG images on questions and options A-D",
                 )
             )
             session.commit()
