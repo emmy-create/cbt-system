@@ -26,6 +26,13 @@ from server.app.exam_engine import (
     record_violation,
     serialize_question_for_student,
 )
+from server.app.click_to_place import (
+    CLICK_TO_PLACE_TYPE,
+    is_click_to_place_correct,
+    parse_config as parse_ctp_config,
+    parse_placed_ids,
+    validate_student_placed_ids,
+)
 from server.app.models import Answer, Course, Enrollment, Exam, ExamAttempt, Question, Student, utc_now
 from server.app.security import create_access_token, verify_client_token
 
@@ -47,7 +54,8 @@ class StartExamRequest(BaseModel):
 
 class SaveAnswerRequest(BaseModel):
     question_id: int
-    selected_option: str
+    selected_option: str = ""
+    placed_ids: list[str] | None = None
 
 
 class ReportViolationRequest(BaseModel):
@@ -109,17 +117,31 @@ def _build_attempt_payload(
     answers = list(
         db.execute(select(Answer).where(Answer.attempt_id == attempt.id)).scalars().all()
     )
-    ans_by_qid = {a.question_id: a.selected_option for a in answers}
+    ans_by_qid = {a.question_id: a for a in answers}
 
     serialized_questions = []
+    answers_map: dict[str, Any] = {}
     for idx, qid in enumerate(question_ids, start=1):
         q = q_by_id.get(qid)
         if q is None:
             continue
-        keys = option_order.get(str(qid)) or ["A", "B", "C", "D"]
-        serialized_questions.append(
-            serialize_question_for_student(q, keys, idx, ans_by_qid.get(qid))
-        )
+        ans = ans_by_qid.get(qid)
+        if q.type == CLICK_TO_PLACE_TYPE:
+            keys = option_order.get(str(qid)) or []
+            placed = parse_placed_ids(ans.answer_json) if ans else []
+            if placed:
+                answers_map[str(qid)] = placed
+            serialized_questions.append(
+                serialize_question_for_student(q, keys, idx, saved_placed_ids=placed)
+            )
+        else:
+            keys = option_order.get(str(qid)) or ["A", "B", "C", "D"]
+            sel = ans.selected_option if ans else None
+            if sel:
+                answers_map[str(qid)] = sel
+            serialized_questions.append(
+                serialize_question_for_student(q, keys, idx, saved_option=sel)
+            )
 
     remaining_seconds, effective_status = manager.get_attempt_remaining(attempt, db)
 
@@ -141,8 +163,8 @@ def _build_attempt_payload(
         "student_name": _student_full_name(student),
         "matric_number": student.matric_number,
         "total_questions": len(serialized_questions),
-        "answered_count": len(ans_by_qid),
-        "answers": {str(qid): opt for qid, opt in ans_by_qid.items()},
+        "answered_count": len(answers_map),
+        "answers": answers_map,
         "questions": serialized_questions,
     }
 
@@ -498,6 +520,62 @@ def save_answer(
             detail="Question is not part of this exam attempt.",
         )
 
+    question = db.get(Question, payload.question_id)
+    if question is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Question not found.",
+        )
+
+    existing = db.execute(
+        select(Answer).where(
+            Answer.attempt_id == attempt.id,
+            Answer.question_id == payload.question_id,
+        )
+    ).scalars().first()
+
+    if question.type == CLICK_TO_PLACE_TYPE:
+        cfg = parse_ctp_config(question.config_json)
+        try:
+            cleaned_placed = validate_student_placed_ids(cfg, payload.placed_ids or [])
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        if not cleaned_placed:
+            if existing is not None:
+                db.delete(existing)
+        elif existing is None:
+            db.add(
+                Answer(
+                    attempt_id=attempt.id,
+                    question_id=payload.question_id,
+                    selected_option="",
+                    answer_json=json.dumps(cleaned_placed),
+                    saved_at=utc_now(),
+                )
+            )
+        else:
+            existing.selected_option = ""
+            existing.answer_json = json.dumps(cleaned_placed)
+            existing.saved_at = utc_now()
+        commit_with_retry(db)
+
+        answered_count = int(
+            db.execute(
+                select(func.count(Answer.question_id)).where(Answer.attempt_id == attempt.id)
+            ).scalar_one()
+        )
+        return {
+            "saved": True,
+            "attempt_id": attempt.id,
+            "question_id": payload.question_id,
+            "placed_ids": cleaned_placed,
+            "answered_count": answered_count,
+        }
+
     selected = (payload.selected_option or "").strip().upper()
     option_order: dict[str, list[str]] = json.loads(attempt.option_order_json or "{}")
     valid_keys = [k.upper() for k in option_order.get(str(payload.question_id), ["A", "B", "C", "D"])]
@@ -507,23 +585,19 @@ def save_answer(
             detail="Invalid option key.",
         )
 
-    existing = db.execute(
-        select(Answer).where(
-            Answer.attempt_id == attempt.id,
-            Answer.question_id == payload.question_id,
-        )
-    ).scalars().first()
     if existing is None:
         db.add(
             Answer(
                 attempt_id=attempt.id,
                 question_id=payload.question_id,
                 selected_option=selected,
+                answer_json=None,
                 saved_at=utc_now(),
             )
         )
     else:
         existing.selected_option = selected
+        existing.answer_json = None
         existing.saved_at = utc_now()
     commit_with_retry(db)
 
@@ -688,20 +762,25 @@ def attempt_result(
     answers = list(
         db.execute(select(Answer).where(Answer.attempt_id == attempt.id)).scalars().all()
     )
-    ans_by_qid = {a.question_id: a.selected_option.strip().upper() for a in answers}
+    ans_by_qid = {a.question_id: a for a in answers}
     answered_count = len(ans_by_qid)
 
     questions = list(
         db.execute(select(Question).where(Question.id.in_(question_ids))).scalars().all()
     ) if question_ids else []
     q_by_id = {q.id: q for q in questions}
-    correct_count = sum(
-        1
-        for qid in question_ids
-        if qid in ans_by_qid
-        and qid in q_by_id
-        and ans_by_qid[qid] == (q_by_id[qid].correct_option or "").strip().upper()
-    )
+    correct_count = 0
+    for qid in question_ids:
+        ans = ans_by_qid.get(qid)
+        q = q_by_id.get(qid)
+        if ans is None or q is None:
+            continue
+        if q.type == CLICK_TO_PLACE_TYPE:
+            cfg = parse_ctp_config(q.config_json)
+            if is_click_to_place_correct(cfg, parse_placed_ids(ans.answer_json)):
+                correct_count += 1
+        elif (ans.selected_option or "").strip().upper() == (q.correct_option or "").strip().upper():
+            correct_count += 1
 
     score = float(attempt.score or 0.0)
     percentage = float(attempt.percentage or 0.0)

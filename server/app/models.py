@@ -314,6 +314,7 @@ class Question(Base):
     option_b_image: Mapped[str | None] = mapped_column(String(255), nullable=True)
     option_c_image: Mapped[str | None] = mapped_column(String(255), nullable=True)
     option_d_image: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    config_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     correct_option: Mapped[str] = mapped_column(String(4), nullable=False)
     marks: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
 
@@ -372,6 +373,7 @@ class Answer(Base):
         Integer, ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True
     )
     selected_option: Mapped[str] = mapped_column(String(4), nullable=False)
+    answer_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
     attempt: Mapped["ExamAttempt"] = relationship(back_populates="answers")
