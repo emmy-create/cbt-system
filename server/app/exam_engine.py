@@ -16,6 +16,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
+from server.app.click_to_place import (
+    CLICK_TO_PLACE_TYPE,
+    get_pool_items_by_id,
+    get_shuffled_pool_ids,
+    is_click_to_place_correct,
+    parse_config as parse_ctp_config,
+    parse_placed_ids,
+)
 from server.app.models import (
     Answer,
     DEFAULT_GRADE_SCALE,
@@ -134,7 +142,10 @@ def build_attempt_orders(
     question_order = [q.id for q in selected]
     option_order: dict[str, list[str]] = {}
     for q in selected:
-        if q.type == "TRUE_FALSE":
+        if q.type == CLICK_TO_PLACE_TYPE:
+            cfg = parse_ctp_config(q.config_json)
+            keys = get_shuffled_pool_ids(cfg, rng)
+        elif q.type == "TRUE_FALSE":
             keys = ["A", "B"]
         else:
             keys = [
@@ -159,9 +170,35 @@ def serialize_question_for_student(
     option_keys: list[str],
     display_number: int,
     saved_option: str | None = None,
+    saved_placed_ids: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Serialize a question for a student client without ever exposing correct_option."""
+    """Serialize a question for a student client without ever exposing correct answers or order."""
     from server.app.question_images import image_url_for
+
+    if question.type == CLICK_TO_PLACE_TYPE:
+        cfg = parse_ctp_config(question.config_json)
+        pool_map = get_pool_items_by_id(cfg)
+        pool = [pool_map[bid] for bid in option_keys if bid in pool_map]
+        # Include any newly added IDs? No, only IDs in the attempt's frozen shuffled order.
+        if not pool and pool_map:
+            rng = secrets.SystemRandom()
+            fallback_ids = list(pool_map.keys())
+            rng.shuffle(fallback_ids)
+            pool = [pool_map[bid] for bid in fallback_ids]
+        return {
+            "number": display_number,
+            "id": question.id,
+            "type": question.type,
+            "text": question.text,
+            "image_url": image_url_for(question.id, "question", question.image_path),
+            "marks": question.marks,
+            "mode": cfg["mode"],
+            "slot_count": len(cfg.get("items", [])),
+            "pool": pool,
+            "placed_ids": list(saved_placed_ids or []),
+            "options": [],
+            "selected_option": None,
+        }
 
     text_by_key = {
         "A": question.option_a,
@@ -223,16 +260,25 @@ def finalize_attempt(
     answers = list(
         db.execute(select(Answer).where(Answer.attempt_id == attempt.id)).scalars().all()
     )
-    ans_by_qid = {a.question_id: a.selected_option.strip().upper() for a in answers}
+    ans_by_qid = {a.question_id: a for a in answers}
 
     earned = 0.0
     for qid in question_ids:
         q = q_by_id.get(qid)
         if q is None:
             continue
-        selected = ans_by_qid.get(qid)
-        if selected and selected == (q.correct_option or "").strip().upper():
-            earned += float(q.marks or 0.0)
+        ans = ans_by_qid.get(qid)
+        if ans is None:
+            continue
+        if q.type == CLICK_TO_PLACE_TYPE:
+            cfg = parse_ctp_config(q.config_json)
+            placed = parse_placed_ids(ans.answer_json)
+            if is_click_to_place_correct(cfg, placed):
+                earned += float(q.marks or 0.0)
+        else:
+            selected = (ans.selected_option or "").strip().upper()
+            if selected and selected == (q.correct_option or "").strip().upper():
+                earned += float(q.marks or 0.0)
 
     total_marks = float(exam.total_marks) if exam.total_marks and exam.total_marks > 0 else sum(
         float(q.marks or 0.0) for q in questions

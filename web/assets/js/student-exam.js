@@ -184,7 +184,97 @@ function renderGrid() {
 }
 
 function formatQuestionType(type) {
+  if (type === "CLICK_TO_PLACE") return "Click-to-Place";
   return String(type || "MULTIPLE_CHOICE").replaceAll("_", " ");
+}
+
+function renderClickToPlaceQuestion(q) {
+  const isCode = q.mode === "CODE_LINES";
+  const slotCount = Number(q.slot_count || 0);
+  const pool = Array.isArray(q.pool) ? q.pool : [];
+  const textById = new Map(pool.map((b) => [String(b.id), String(b.text)]));
+
+  const pendingVal = pendingSelection.get(q.id);
+  const confirmedVal = confirmedAnswers.get(q.id);
+  const activePlaced = Array.isArray(pendingVal)
+    ? pendingVal
+    : Array.isArray(confirmedVal)
+      ? confirmedVal
+      : [];
+  const usedSet = new Set(activePlaced.map(String));
+
+  const wrap = document.createElement("div");
+  wrap.className = "ctp-student";
+
+  const slotsHead = document.createElement("div");
+  slotsHead.className = "ctp-section-head";
+  const slotsLabel = document.createElement("span");
+  slotsLabel.className = "ctp-section-label";
+  slotsLabel.textContent = isCode
+    ? `Your code order (${activePlaced.length} / ${slotCount} placed)`
+    : `Your answer (${activePlaced.length} / ${slotCount} placed)`;
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.className = "btn btn--outline btn--sm";
+  clearBtn.textContent = "Clear";
+  clearBtn.disabled = activePlaced.length === 0;
+  clearBtn.addEventListener("click", () => saveClickToPlace(q.id, []));
+  slotsHead.appendChild(slotsLabel);
+  slotsHead.appendChild(clearBtn);
+  wrap.appendChild(slotsHead);
+
+  const slotsEl = document.createElement("div");
+  slotsEl.className = `ctp-slots ${isCode ? "ctp-slots--code" : ""}`;
+  for (let i = 0; i < slotCount; i += 1) {
+    const pid = activePlaced[i];
+    if (pid !== undefined) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `ctp-slot is-filled ${isCode ? "ctp-slot--code" : ""}`;
+      btn.title = "Click to return this box";
+      btn.textContent = textById.get(String(pid)) ?? "";
+      btn.addEventListener("click", () => {
+        const next = activePlaced.filter((_, idx) => idx !== i);
+        saveClickToPlace(q.id, next);
+      });
+      slotsEl.appendChild(btn);
+    } else {
+      const empty = document.createElement("div");
+      empty.className = `ctp-slot ${isCode ? "ctp-slot--code" : ""}`;
+      empty.textContent = String(i + 1);
+      slotsEl.appendChild(empty);
+    }
+  }
+  wrap.appendChild(slotsEl);
+
+  const poolHead = document.createElement("div");
+  poolHead.className = "ctp-section-head";
+  const poolLabel = document.createElement("span");
+  poolLabel.className = "ctp-section-label";
+  poolLabel.textContent = "Click a box to place it in the next empty space";
+  poolHead.appendChild(poolLabel);
+  wrap.appendChild(poolHead);
+
+  const poolEl = document.createElement("div");
+  poolEl.className = `ctp-pool ${isCode ? "ctp-pool--code" : ""}`;
+  pool.forEach((box) => {
+    const bid = String(box.id);
+    const isUsed = usedSet.has(bid);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `ctp-pool-btn ${isCode ? "ctp-pool-btn--code" : ""} ${isUsed ? "is-used" : ""}`;
+    btn.disabled = isUsed || activePlaced.length >= slotCount;
+    btn.textContent = String(box.text);
+    btn.addEventListener("click", () => {
+      if (usedSet.has(bid) || activePlaced.length >= slotCount) return;
+      saveClickToPlace(q.id, [...activePlaced, bid]);
+    });
+    poolEl.appendChild(btn);
+  });
+  wrap.appendChild(poolEl);
+
+  qOptionsEl.innerHTML = "";
+  qOptionsEl.appendChild(wrap);
 }
 
 function renderQuestion() {
@@ -210,6 +300,13 @@ function renderQuestion() {
     wrap.appendChild(img);
     wrap.appendChild(hint);
     qTextEl.insertAdjacentElement("afterend", wrap);
+  }
+
+  if (q.type === "CLICK_TO_PLACE") {
+    renderClickToPlaceQuestion(q);
+    btnPrev.disabled = currentIndex === 0;
+    btnNext.disabled = currentIndex >= examState.questions.length - 1;
+    return;
   }
 
   const confirmedKey = confirmedAnswers.get(q.id) || null;
@@ -408,21 +505,37 @@ function installLockdownListeners() {
   });
 }
 
-async function sendAnswerToServer(questionId, optionKey) {
+async function sendAnswerToServer(questionId, answerValue) {
+  const isCtp = Array.isArray(answerValue);
+  const body = isCtp
+    ? { question_id: questionId, placed_ids: answerValue }
+    : { question_id: questionId, selected_option: answerValue };
   try {
     const res = await apiRequest(`/api/student/attempts/${attemptId}/answers`, {
       method: "PUT",
-      body: { question_id: questionId, selected_option: optionKey },
+      body,
     });
     if (networkDisconnected) {
       setNetworkDisconnected(false);
     }
     if (res && res.saved) {
       retryQueue.delete(questionId);
-      if ((pendingSelection.get(questionId) || confirmedAnswers.get(questionId)) === optionKey) {
+      const cur = pendingSelection.get(questionId);
+      const samePending = isCtp
+        ? Array.isArray(cur) && JSON.stringify(cur) === JSON.stringify(answerValue)
+        : cur === answerValue;
+      if (samePending || cur === undefined) {
         pendingSelection.delete(questionId);
       }
-      confirmedAnswers.set(questionId, res.selected_option);
+      if (isCtp) {
+        if (Array.isArray(res.placed_ids) && res.placed_ids.length > 0) {
+          confirmedAnswers.set(questionId, res.placed_ids);
+        } else {
+          confirmedAnswers.delete(questionId);
+        }
+      } else {
+        confirmedAnswers.set(questionId, res.selected_option);
+      }
       setSaveStatus(retryQueue.size > 0 ? "Retrying save..." : "All changes saved", retryQueue.size > 0 ? "pending" : "saved");
       updateProgress();
       renderGrid();
@@ -435,7 +548,7 @@ async function sendAnswerToServer(questionId, optionKey) {
       window.location.href = `/student/result.html?attempt=${encodeURIComponent(attemptId)}`;
       return;
     }
-    retryQueue.set(questionId, optionKey);
+    retryQueue.set(questionId, answerValue);
     if (isConnectivityError(err)) {
       setNetworkDisconnected(true);
     } else {
@@ -449,6 +562,13 @@ async function selectOption(questionId, originalOptionKey) {
   setSaveStatus("Saving...", "pending");
   renderQuestion();
   await sendAnswerToServer(questionId, originalOptionKey);
+}
+
+async function saveClickToPlace(questionId, placedIds) {
+  pendingSelection.set(questionId, placedIds.slice());
+  setSaveStatus("Saving...", "pending");
+  renderQuestion();
+  await sendAnswerToServer(questionId, placedIds.slice());
 }
 
 async function flushRetries() {

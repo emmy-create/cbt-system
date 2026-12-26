@@ -202,7 +202,7 @@ def _staff_headers(user_id: int, role: str, secret: str) -> dict[str, str]:
 
 def test_schema_version_is_v5(tmp_path: Path):
     app = _make_app(tmp_path)
-    assert CURRENT_SCHEMA_VERSION == 5
+    assert CURRENT_SCHEMA_VERSION >= 5
     db_file = app.state.settings.database_path
     conn = sqlite3.connect(str(db_file))
     try:

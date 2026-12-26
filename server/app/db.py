@@ -12,7 +12,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from server.app.config import Settings, get_settings
 
 
-CURRENT_SCHEMA_VERSION = 5
+CURRENT_SCHEMA_VERSION = 6
 
 
 class Base(DeclarativeBase):
@@ -348,6 +348,29 @@ def _apply_v5_migration(active_engine: Engine) -> None:
             )
 
 
+def _apply_v6_migration(active_engine: Engine) -> None:
+    """Apply v1.4 (part 2) migration: click-to-place config_json and answer_json columns."""
+    inspector = inspect(active_engine)
+    table_names = set(inspector.get_table_names())
+    missing_q = (
+        "questions" in table_names
+        and "config_json" not in {c["name"] for c in inspector.get_columns("questions")}
+    )
+    missing_a = (
+        "answers" in table_names
+        and "answer_json" not in {c["name"] for c in inspector.get_columns("answers")}
+    )
+    if not missing_q and not missing_a:
+        return
+    if active_engine.url.get_backend_name() == "sqlite":
+        _backup_sqlite_before_migration(active_engine, prefix="pre_v14_ctp_migration")
+    with active_engine.begin() as conn:
+        if missing_q:
+            conn.execute(text("ALTER TABLE questions ADD COLUMN config_json TEXT"))
+        if missing_a:
+            conn.execute(text("ALTER TABLE answers ADD COLUMN answer_json TEXT"))
+
+
 def init_db(target_engine: Engine | None = None) -> int:
     """Create all database tables, run migrations, and record the current schema version."""
     import server.app.models  # noqa: F401  # Register all ORM models on Base.metadata
@@ -364,6 +387,7 @@ def init_db(target_engine: Engine | None = None) -> int:
     _apply_v3_migration(active_engine)
     _apply_v4_migration(active_engine)
     _apply_v5_migration(active_engine)
+    _apply_v6_migration(active_engine)
 
     with Session(active_engine) as session:
         existing = session.get(SchemaVersion, CURRENT_SCHEMA_VERSION)
@@ -371,7 +395,7 @@ def init_db(target_engine: Engine | None = None) -> int:
             session.add(
                 SchemaVersion(
                     version=CURRENT_SCHEMA_VERSION,
-                    description="Version 1.4: optional PNG/JPG images on questions and options A-D",
+                    description="Version 1.4: click-to-place questions (config_json and answer_json)",
                 )
             )
             session.commit()

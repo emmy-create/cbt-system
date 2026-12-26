@@ -101,6 +101,26 @@ function buildImageEditorHtml(slot, label) {
   `;
 }
 
+function shuffleArrayCopy(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function splitCtpSource(rawText, mode) {
+  const normalized = String(rawText || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  if (mode === "CODE_LINES") {
+    return normalized.split("\n").filter((line) => line.trim() !== "");
+  }
+  return normalized
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w !== "");
+}
+
 function renderQuestions(data) {
   const totalsEl = document.getElementById("questions-totals");
   const listEl = document.getElementById("questions-list");
@@ -116,6 +136,50 @@ function renderQuestions(data) {
 
   listEl.innerHTML = items
     .map((q, idx) => {
+      if (q.type === "CLICK_TO_PLACE") {
+        const isCode = q.mode === "CODE_LINES";
+        const ctpItems = Array.isArray(q.items) ? q.items : [];
+        const ctpDistractors = Array.isArray(q.distractors) ? q.distractors : [];
+        return `
+      <article class="question-card">
+        <div class="question-card__top">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="badge badge--neutral">Q${idx + 1}</span>
+            <span class="badge badge--active">Click-to-Place (${isCode ? "Code lines" : "Words"})</span>
+            <span class="text-muted" style="font-size:0.84rem; font-weight:600;">${escapeHtml(q.marks)} mark(s)</span>
+            <span class="text-muted" style="font-size:0.8rem;">${ctpItems.length} box(es)${ctpDistractors.length ? ` + ${ctpDistractors.length} wrong` : ""}</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn--outline btn--sm" data-edit-q="${q.id}">Edit</button>
+            <button type="button" class="btn btn--danger btn--sm" data-delete-q="${q.id}">Delete</button>
+          </div>
+        </div>
+        <p class="question-card__text">${escapeHtml(q.text)}</p>
+        ${q.image_url ? `<img class="q-img-thumb" alt="Question image" data-auth-src="${escapeHtml(q.image_url)}">` : ""}
+        <div class="text-muted" style="font-size:0.78rem; font-weight:700; margin-top:8px;">Correct order:</div>
+        <div class="ctp-card-order ${isCode ? "ctp-card-order--code" : ""}">
+          ${ctpItems
+            .map(
+              (item, i) => `
+              <span class="ctp-chip ${isCode ? "ctp-chip--code" : ""}">${isCode ? `${i + 1}. ` : `<span class="ctp-chip__idx">${i + 1}</span>`}${escapeHtml(item.text)}</span>`
+            )
+            .join("")}
+        </div>
+        ${
+          ctpDistractors.length
+            ? `<div class="text-muted" style="font-size:0.78rem; font-weight:700; margin-top:8px;">Wrong boxes:</div>
+               <div class="ctp-card-order ${isCode ? "ctp-card-order--code" : ""}">
+                 ${ctpDistractors
+                   .map(
+                     (d) => `<span class="ctp-chip ctp-chip--wrong ${isCode ? "ctp-chip--code" : ""}">${escapeHtml(d.text)}</span>`
+                   )
+                   .join("")}
+               </div>`
+            : ""
+        }
+      </article>`;
+      }
+
       const opts = [
         { key: "A", val: q.option_a, img: q.option_a_image_url },
         { key: "B", val: q.option_b, img: q.option_b_image_url },
@@ -196,6 +260,19 @@ function renderQuestions(data) {
 function openQuestionModal(q = null) {
   const isEdit = Boolean(q);
   const currentType = q?.type || "MULTIPLE_CHOICE";
+  let ctpMode = q?.mode || "WORDS";
+  let ctpItems =
+    currentType === "CLICK_TO_PLACE" && Array.isArray(q?.items)
+      ? q.items.map((x) => String(x.text ?? x))
+      : [];
+  let ctpDistractors =
+    currentType === "CLICK_TO_PLACE" && Array.isArray(q?.distractors)
+      ? q.distractors.map((x) => String(x.text ?? x))
+      : [];
+  let ctpPreviewVisible = false;
+  let ctpPreviewPool = [];
+  let ctpPreviewPlaced = [];
+
   const imageSlots = ["question", "a", "b", "c", "d"];
   const existingUrls = {
     question: q?.image_url || null,
@@ -230,6 +307,7 @@ function openQuestionModal(q = null) {
             <select class="select" id="q-type">
               <option value="MULTIPLE_CHOICE" ${currentType === "MULTIPLE_CHOICE" ? "selected" : ""}>Multiple Choice</option>
               <option value="TRUE_FALSE" ${currentType === "TRUE_FALSE" ? "selected" : ""}>True / False</option>
+              <option value="CLICK_TO_PLACE" ${currentType === "CLICK_TO_PLACE" ? "selected" : ""}>Click-to-Place</option>
             </select>
           </div>
           <div class="field">
@@ -264,7 +342,7 @@ function openQuestionModal(q = null) {
             ${buildImageEditorHtml("d", "Option D")}
           </div>
         </div>
-        <div class="field">
+        <div class="field" id="q-correct-wrap">
           <label class="field__label" for="q-correct">Correct Answer</label>
           <select class="select" id="q-correct">
             <option value="A" ${(q?.correct_option || "A") === "A" ? "selected" : ""}>A</option>
@@ -272,6 +350,40 @@ function openQuestionModal(q = null) {
             <option value="C" ${q?.correct_option === "C" ? "selected" : ""}>C</option>
             <option value="D" ${q?.correct_option === "D" ? "selected" : ""}>D</option>
           </select>
+        </div>
+        <div class="ctp-editor hidden" id="ctp-editor">
+          <div class="form-grid">
+            <div class="field">
+              <label class="field__label" for="ctp-mode">Mode</label>
+              <select class="select" id="ctp-mode">
+                <option value="WORDS" ${ctpMode === "WORDS" ? "selected" : ""}>Words (sentence)</option>
+                <option value="CODE_LINES" ${ctpMode === "CODE_LINES" ? "selected" : ""}>Code lines (keeps spaces &amp; indentation)</option>
+              </select>
+            </div>
+            <div class="field" style="display:flex; align-items:flex-end; gap:8px;">
+              <button type="button" class="btn btn--outline" id="btn-ctp-split">Make boxes</button>
+              <button type="button" class="btn btn--outline" id="btn-ctp-preview">Preview</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="ctp-source">Type sentence or paste script (this order is the correct answer)</label>
+            <textarea class="textarea" id="ctp-source" rows="4" placeholder="Type a sentence for Words mode, or paste code lines for Code lines mode..."></textarea>
+          </div>
+          <div>
+            <div class="ctp-section-head">
+              <span class="ctp-section-label">Answer boxes (in correct order)</span>
+              <button type="button" class="btn btn--outline btn--sm" id="btn-ctp-add-item">+ Add box</button>
+            </div>
+            <div class="ctp-editor__box-list" id="ctp-items-list"></div>
+          </div>
+          <div>
+            <div class="ctp-section-head">
+              <span class="ctp-section-label">Optional wrong boxes (distractors)</span>
+              <button type="button" class="btn btn--outline btn--sm" id="btn-ctp-add-wrong">+ Add wrong box</button>
+            </div>
+            <div class="ctp-editor__box-list" id="ctp-wrong-list"></div>
+          </div>
+          <div class="ctp-preview hidden" id="ctp-preview-box"></div>
         </div>
       </form>
     `,
@@ -289,52 +401,74 @@ function openQuestionModal(q = null) {
         className: "btn--primary",
         onClick: async ({ close, errorEl, buttonEl }) => {
           const type = document.getElementById("q-type").value;
-          const optA = document.getElementById("q-opt-a").value.trim();
-          const optB = document.getElementById("q-opt-b").value.trim();
-          const optC = type === "TRUE_FALSE" ? "" : document.getElementById("q-opt-c").value.trim();
-          const optD = type === "TRUE_FALSE" ? "" : document.getElementById("q-opt-d").value.trim();
-          const correctOption = document.getElementById("q-correct").value;
+          const qText = document.getElementById("q-text").value.trim();
+          const marksVal = Number(document.getElementById("q-marks").value);
 
-          const payload = {
-            type,
-            text: document.getElementById("q-text").value.trim(),
-            option_a: optA,
-            option_b: optB,
-            option_c: type === "TRUE_FALSE" ? null : optC || null,
-            option_d: type === "TRUE_FALSE" ? null : optD || null,
-            correct_option: correctOption,
-            marks: Number(document.getElementById("q-marks").value),
-          };
+          let payload;
+          const isCtp = type === "CLICK_TO_PLACE";
+          if (isCtp) {
+            const cleanItems = ctpItems.filter((val) => val.trim() !== "");
+            if (cleanItems.length < 2) {
+              setAlert(errorEl, "Click-to-Place needs at least 2 answer boxes. Use 'Make boxes' or '+ Add box'.", "error");
+              return;
+            }
+            payload = {
+              type,
+              text: qText,
+              mode: ctpMode,
+              items: cleanItems,
+              distractors: ctpDistractors.filter((val) => val.trim() !== ""),
+              correct_option: "",
+              marks: marksVal,
+            };
+          } else {
+            const optA = document.getElementById("q-opt-a").value.trim();
+            const optB = document.getElementById("q-opt-b").value.trim();
+            const optC = type === "TRUE_FALSE" ? "" : document.getElementById("q-opt-c").value.trim();
+            const optD = type === "TRUE_FALSE" ? "" : document.getElementById("q-opt-d").value.trim();
+            const correctOption = document.getElementById("q-correct").value;
+
+            payload = {
+              type,
+              text: qText,
+              option_a: optA,
+              option_b: optB,
+              option_c: type === "TRUE_FALSE" ? null : optC || null,
+              option_d: type === "TRUE_FALSE" ? null : optD || null,
+              correct_option: correctOption,
+              marks: marksVal,
+            };
+            if (type === "MULTIPLE_CHOICE") {
+              if (!optA && !hasImageForSlot("a")) {
+                setAlert(errorEl, "Option A needs text or an image.", "error");
+                return;
+              }
+              if (!optB && !hasImageForSlot("b")) {
+                setAlert(errorEl, "Option B needs text or an image.", "error");
+                return;
+              }
+              if (correctOption === "C" && !optC && !hasImageForSlot("c")) {
+                setAlert(errorEl, "Option C is the correct answer, so it needs text or an image.", "error");
+                return;
+              }
+              if (correctOption === "D" && !optD && !hasImageForSlot("d")) {
+                setAlert(errorEl, "Option D is the correct answer, so it needs text or an image.", "error");
+                return;
+              }
+            }
+          }
           if (!payload.text) {
             setAlert(errorEl, "Question text is required.", "error");
             return;
-          }
-          if (type === "MULTIPLE_CHOICE") {
-            if (!optA && !hasImageForSlot("a")) {
-              setAlert(errorEl, "Option A needs text or an image.", "error");
-              return;
-            }
-            if (!optB && !hasImageForSlot("b")) {
-              setAlert(errorEl, "Option B needs text or an image.", "error");
-              return;
-            }
-            if (correctOption === "C" && !optC && !hasImageForSlot("c")) {
-              setAlert(errorEl, "Option C is the correct answer, so it needs text or an image.", "error");
-              return;
-            }
-            if (correctOption === "D" && !optD && !hasImageForSlot("d")) {
-              setAlert(errorEl, "Option D is the correct answer, so it needs text or an image.", "error");
-              return;
-            }
           }
 
           buttonEl.disabled = true;
           try {
             let targetQuestionId = q?.id;
+            const activeSlots = isCtp ? ["question"] : type === "TRUE_FALSE" ? ["question", "a", "b"] : imageSlots;
             if (isEdit) {
               // Upload new images BEFORE clearing text-only checks if an option is switching to image-only.
-              for (const slot of imageSlots) {
-                if (type === "TRUE_FALSE" && (slot === "c" || slot === "d")) continue;
+              for (const slot of activeSlots) {
                 if (pendingFiles[slot]) {
                   const fd = new FormData();
                   fd.append("file", pendingFiles[slot]);
@@ -348,7 +482,7 @@ function openQuestionModal(q = null) {
                 method: "PUT",
                 body: payload,
               });
-              for (const slot of imageSlots) {
+              for (const slot of activeSlots) {
                 if (removedSlots[slot] && !pendingFiles[slot] && existingUrls[slot]) {
                   await apiRequest(
                     `/api/tutor/questions/${targetQuestionId}/images/${slot}${buildQuery({ account_id: accountId })}`,
@@ -369,11 +503,11 @@ function openQuestionModal(q = null) {
                     imageOnlySlots.push(key);
                   }
                 }
-                if (correctOption === "C" && !tempPayload.option_c && pendingFiles.c) {
+                if (payload.correct_option === "C" && !tempPayload.option_c && pendingFiles.c) {
                   tempPayload.option_c = "(image)";
                   imageOnlySlots.push("c");
                 }
-                if (correctOption === "D" && !tempPayload.option_d && pendingFiles.d) {
+                if (payload.correct_option === "D" && !tempPayload.option_d && pendingFiles.d) {
                   tempPayload.option_d = "(image)";
                   imageOnlySlots.push("d");
                 }
@@ -385,8 +519,7 @@ function openQuestionModal(q = null) {
               );
               targetQuestionId = created.id;
 
-              for (const slot of imageSlots) {
-                if (type === "TRUE_FALSE" && (slot === "c" || slot === "d")) continue;
+              for (const slot of activeSlots) {
                 if (pendingFiles[slot]) {
                   const fd = new FormData();
                   fd.append("file", pendingFiles[slot]);
@@ -479,19 +612,266 @@ function openQuestionModal(q = null) {
   });
 
   const typeSelect = modal.bodyEl.querySelector("#q-type");
-  const syncTypeUi = () => {
-    const isTf = typeSelect.value === "TRUE_FALSE";
-    modal.bodyEl.querySelectorAll("[data-mc-only]").forEach((el) => el.classList.toggle("hidden", isTf));
-    const corrSel = modal.bodyEl.querySelector("#q-correct");
-    Array.from(corrSel.options).forEach((opt) => {
-      if (opt.value === "C" || opt.value === "D") opt.disabled = isTf;
+  const optionsGrid = modal.bodyEl.querySelector("#q-options-grid");
+  const correctWrap = modal.bodyEl.querySelector("#q-correct-wrap");
+  const ctpEditor = modal.bodyEl.querySelector("#ctp-editor");
+  const ctpModeSel = modal.bodyEl.querySelector("#ctp-mode");
+  const ctpSource = modal.bodyEl.querySelector("#ctp-source");
+  const ctpItemsList = modal.bodyEl.querySelector("#ctp-items-list");
+  const ctpWrongList = modal.bodyEl.querySelector("#ctp-wrong-list");
+  const ctpPreviewBox = modal.bodyEl.querySelector("#ctp-preview-box");
+
+  const renderCtpPreview = () => {
+    if (!ctpPreviewVisible) {
+      ctpPreviewBox.classList.add("hidden");
+      return;
+    }
+    const isCode = ctpMode === "CODE_LINES";
+    const slotCount = ctpItems.filter((x) => x.trim() !== "").length;
+    ctpPreviewBox.classList.remove("hidden");
+    ctpPreviewBox.innerHTML = "";
+
+    const title = document.createElement("div");
+    title.className = "ctp-preview__title";
+    title.textContent = "Student Preview (shuffled)";
+    ctpPreviewBox.appendChild(title);
+
+    const slotsWrap = document.createElement("div");
+    slotsWrap.className = `ctp-slots ${isCode ? "ctp-slots--code" : ""}`;
+    for (let i = 0; i < slotCount; i += 1) {
+      const placedIdx = ctpPreviewPlaced[i];
+      const el = document.createElement(placedIdx !== undefined ? "button" : "div");
+      if (placedIdx !== undefined) {
+        el.type = "button";
+        el.className = `ctp-slot is-filled ${isCode ? "ctp-slot--code" : ""}`;
+        el.textContent = ctpPreviewPool[placedIdx] || "";
+        el.addEventListener("click", () => {
+          ctpPreviewPlaced.splice(i, 1);
+          renderCtpPreview();
+        });
+      } else {
+        el.className = `ctp-slot ${isCode ? "ctp-slot--code" : ""}`;
+        el.textContent = String(i + 1);
+      }
+      slotsWrap.appendChild(el);
+    }
+    ctpPreviewBox.appendChild(slotsWrap);
+
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex; justify-content:space-between; align-items:center; margin:8px 0 6px;";
+    const hint = document.createElement("span");
+    hint.className = "ctp-section-label";
+    hint.textContent = "Click boxes to place:";
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "btn btn--outline btn--sm";
+    clearBtn.textContent = "Clear";
+    clearBtn.addEventListener("click", () => {
+      ctpPreviewPlaced = [];
+      renderCtpPreview();
     });
-    if (isTf && (corrSel.value === "C" || corrSel.value === "D")) corrSel.value = "A";
-    if (isTf) {
-      const a = modal.bodyEl.querySelector("#q-opt-a");
-      const b = modal.bodyEl.querySelector("#q-opt-b");
-      if (!a.value.trim()) a.value = "True";
-      if (!b.value.trim()) b.value = "False";
+    actions.appendChild(hint);
+    actions.appendChild(clearBtn);
+    ctpPreviewBox.appendChild(actions);
+
+    const poolWrap = document.createElement("div");
+    poolWrap.className = `ctp-pool ${isCode ? "ctp-pool--code" : ""}`;
+    const used = new Set(ctpPreviewPlaced);
+    ctpPreviewPool.forEach((txt, pIdx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `ctp-pool-btn ${isCode ? "ctp-pool-btn--code" : ""} ${used.has(pIdx) ? "is-used" : ""}`;
+      btn.disabled = used.has(pIdx);
+      btn.textContent = txt;
+      btn.addEventListener("click", () => {
+        if (ctpPreviewPlaced.length < slotCount && !used.has(pIdx)) {
+          ctpPreviewPlaced.push(pIdx);
+          renderCtpPreview();
+        }
+      });
+      poolWrap.appendChild(btn);
+    });
+    ctpPreviewBox.appendChild(poolWrap);
+  };
+
+  const renderCtpBoxes = () => {
+    const isCode = ctpMode === "CODE_LINES";
+    ctpSource.classList.toggle("ctp-mono", isCode);
+    ctpItemsList.innerHTML = "";
+    if (!ctpItems.length) {
+      const empty = document.createElement("div");
+      empty.className = "text-muted";
+      empty.style.fontSize = "0.84rem";
+      empty.textContent = "No answer boxes yet. Type above and click 'Make boxes', or click '+ Add box'.";
+      ctpItemsList.appendChild(empty);
+    }
+    ctpItems.forEach((val, idx) => {
+      const row = document.createElement("div");
+      row.className = "ctp-editor__row";
+      const num = document.createElement("span");
+      num.className = "ctp-editor__row-num";
+      num.textContent = String(idx + 1);
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = `input ctp-editor__row-input ${isCode ? "ctp-mono" : ""}`;
+      inp.value = val;
+      inp.addEventListener("input", () => {
+        ctpItems[idx] = inp.value;
+      });
+      const actions = document.createElement("div");
+      actions.className = "ctp-editor__row-actions";
+
+      const splitBtn = document.createElement("button");
+      splitBtn.type = "button";
+      splitBtn.className = "btn btn--outline btn--sm";
+      splitBtn.textContent = "Split";
+      splitBtn.title = "Split this box into two";
+      splitBtn.addEventListener("click", () => {
+        const cur = ctpItems[idx];
+        const parts = isCode
+          ? cur.includes(";")
+            ? cur.split(";", 2)
+            : [cur.slice(0, Math.ceil(cur.length / 2)), cur.slice(Math.ceil(cur.length / 2))]
+          : cur.trim().split(/\s+/);
+        if (parts.length > 1 && parts.every((p) => p.trim() !== "")) {
+          ctpItems.splice(idx, 1, ...parts);
+          renderCtpBoxes();
+        } else {
+          showToast("Type a space (or semicolon for code) inside the box to split it.", "info");
+        }
+      });
+
+      const joinBtn = document.createElement("button");
+      joinBtn.type = "button";
+      joinBtn.className = "btn btn--outline btn--sm";
+      joinBtn.textContent = "Join ↓";
+      joinBtn.title = "Join with the next box";
+      joinBtn.disabled = idx >= ctpItems.length - 1;
+      joinBtn.addEventListener("click", () => {
+        if (idx < ctpItems.length - 1) {
+          const sep = isCode ? " " : " ";
+          ctpItems.splice(idx, 2, `${ctpItems[idx]}${sep}${ctpItems[idx + 1]}`);
+          renderCtpBoxes();
+        }
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn--danger btn--sm";
+      delBtn.textContent = "×";
+      delBtn.title = "Remove box";
+      delBtn.addEventListener("click", () => {
+        ctpItems.splice(idx, 1);
+        renderCtpBoxes();
+      });
+
+      actions.appendChild(splitBtn);
+      actions.appendChild(joinBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(num);
+      row.appendChild(inp);
+      row.appendChild(actions);
+      ctpItemsList.appendChild(row);
+    });
+
+    ctpWrongList.innerHTML = "";
+    ctpDistractors.forEach((val, idx) => {
+      const row = document.createElement("div");
+      row.className = "ctp-editor__row";
+      const num = document.createElement("span");
+      num.className = "ctp-editor__row-num";
+      num.textContent = "✗";
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = `input ctp-editor__row-input ${isCode ? "ctp-mono" : ""}`;
+      inp.placeholder = isCode ? "Wrong code line..." : "Wrong word...";
+      inp.value = val;
+      inp.addEventListener("input", () => {
+        ctpDistractors[idx] = inp.value;
+      });
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn--danger btn--sm";
+      delBtn.textContent = "×";
+      delBtn.addEventListener("click", () => {
+        ctpDistractors.splice(idx, 1);
+        renderCtpBoxes();
+      });
+      row.appendChild(num);
+      row.appendChild(inp);
+      row.appendChild(delBtn);
+      ctpWrongList.appendChild(row);
+    });
+
+    if (ctpPreviewVisible) renderCtpPreview();
+  };
+
+  if (currentType === "CLICK_TO_PLACE" && ctpItems.length) {
+    ctpSource.value = ctpMode === "CODE_LINES" ? ctpItems.join("\n") : ctpItems.join(" ");
+  }
+
+  ctpModeSel.addEventListener("change", () => {
+    ctpMode = ctpModeSel.value;
+    ctpPreviewVisible = false;
+    renderCtpBoxes();
+  });
+
+  modal.bodyEl.querySelector("#btn-ctp-split").addEventListener("click", () => {
+    const made = splitCtpSource(ctpSource.value, ctpMode);
+    if (!made.length) {
+      showToast("Type a sentence or paste code lines first.", "info");
+      return;
+    }
+    ctpItems = made;
+    ctpPreviewVisible = false;
+    renderCtpBoxes();
+  });
+
+  modal.bodyEl.querySelector("#btn-ctp-add-item").addEventListener("click", () => {
+    ctpItems.push("");
+    renderCtpBoxes();
+  });
+
+  modal.bodyEl.querySelector("#btn-ctp-add-wrong").addEventListener("click", () => {
+    ctpDistractors.push("");
+    renderCtpBoxes();
+  });
+
+  modal.bodyEl.querySelector("#btn-ctp-preview").addEventListener("click", () => {
+    const cleanItems = ctpItems.filter((x) => x.trim() !== "");
+    if (cleanItems.length < 2) {
+      showToast("Add at least 2 answer boxes to preview.", "info");
+      return;
+    }
+    const cleanWrong = ctpDistractors.filter((x) => x.trim() !== "");
+    ctpPreviewPool = shuffleArrayCopy([...cleanItems, ...cleanWrong]);
+    ctpPreviewPlaced = [];
+    ctpPreviewVisible = true;
+    renderCtpPreview();
+  });
+
+  const syncTypeUi = () => {
+    const val = typeSelect.value;
+    const isTf = val === "TRUE_FALSE";
+    const isCtp = val === "CLICK_TO_PLACE";
+    optionsGrid.classList.toggle("hidden", isCtp);
+    correctWrap.classList.toggle("hidden", isCtp);
+    ctpEditor.classList.toggle("hidden", !isCtp);
+    modal.bodyEl.querySelectorAll("[data-mc-only]").forEach((el) => el.classList.toggle("hidden", isTf || isCtp));
+    if (!isCtp) {
+      const corrSel = modal.bodyEl.querySelector("#q-correct");
+      Array.from(corrSel.options).forEach((opt) => {
+        if (opt.value === "C" || opt.value === "D") opt.disabled = isTf;
+      });
+      if (isTf && (corrSel.value === "C" || corrSel.value === "D")) corrSel.value = "A";
+      if (isTf) {
+        const a = modal.bodyEl.querySelector("#q-opt-a");
+        const b = modal.bodyEl.querySelector("#q-opt-b");
+        if (!a.value.trim()) a.value = "True";
+        if (!b.value.trim()) b.value = "False";
+      }
+    } else {
+      renderCtpBoxes();
     }
   };
   typeSelect.addEventListener("change", syncTypeUi);

@@ -35,6 +35,11 @@ from server.app.catalog_helpers import (
 )
 from server.app.licensing import ensure_licence_allows_write, ensure_student_limit
 from server.app.deps import get_client_ip, get_db, get_settings_dep, require_tutor
+from server.app.click_to_place import (
+    CLICK_TO_PLACE_TYPE,
+    parse_config as parse_ctp_config,
+    validate_and_build_config as validate_ctp_config,
+)
 from server.app.question_images import (
     SLOT_TO_COLUMN,
     collect_question_image_names,
@@ -89,7 +94,7 @@ VALID_EXAM_TYPES = {
     "ASSIGNMENT": "Assignment",
     "EXAM": "Exam",
 }
-VALID_QUESTION_TYPES = {"MULTIPLE_CHOICE", "TRUE_FALSE"}
+VALID_QUESTION_TYPES = {"MULTIPLE_CHOICE", "TRUE_FALSE", CLICK_TO_PLACE_TYPE}
 VALID_MC_OPTIONS = {"A", "B", "C", "D"}
 VALID_TF_OPTIONS = {"A", "B"}
 VALID_LEVELS = {100, 200, 300, 400, 500}
@@ -338,8 +343,11 @@ class QuestionPayload(BaseModel):
     option_b: str | None = None
     option_c: str | None = None
     option_d: str | None = None
-    correct_option: str
+    correct_option: str = ""
     marks: float = 1.0
+    mode: str | None = None
+    items: list[Any] | None = None
+    distractors: list[Any] | None = None
 
 
 class BulkQuestionTextRequest(BaseModel):
@@ -1200,14 +1208,38 @@ def _validate_question_data(
     option_d: str | None,
     correct_option: str,
     marks: float,
+    mode: str | None = None,
+    items: list[Any] | None = None,
+    distractors: list[Any] | None = None,
     existing_images: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
-    norm_type = q_type.strip().upper().replace(" ", "_")
+    import json as _json
+
+    norm_type = q_type.strip().upper().replace(" ", "_").replace("-", "_")
     if norm_type not in VALID_QUESTION_TYPES:
-        raise ValueError("Question type must be MULTIPLE_CHOICE or TRUE_FALSE.")
+        raise ValueError(
+            "Question type must be MULTIPLE_CHOICE, TRUE_FALSE, or CLICK_TO_PLACE."
+        )
     clean_text = text.strip()
     if not clean_text:
         raise ValueError("Question text is required.")
+
+    if marks <= 0:
+        raise ValueError("Marks must be greater than 0.")
+
+    if norm_type == CLICK_TO_PLACE_TYPE:
+        cfg = validate_ctp_config(mode=mode, items=items, distractors=distractors)
+        return {
+            "type": CLICK_TO_PLACE_TYPE,
+            "text": clean_text,
+            "option_a": "",
+            "option_b": "",
+            "option_c": None,
+            "option_d": None,
+            "correct_option": "",
+            "config_json": _json.dumps(cfg),
+            "marks": float(marks),
+        }
 
     img = existing_images or {}
     opt_a = _clean(option_a)
@@ -1244,9 +1276,6 @@ def _validate_question_data(
         if corr == "D" and not has_d:
             raise ValueError("Correct option is D, but Option D is empty.")
 
-    if marks <= 0:
-        raise ValueError("Marks must be greater than 0.")
-
     return {
         "type": norm_type,
         "text": clean_text,
@@ -1255,12 +1284,13 @@ def _validate_question_data(
         "option_c": opt_c,
         "option_d": opt_d,
         "correct_option": corr,
+        "config_json": None,
         "marks": float(marks),
     }
 
 
 def _question_dict(q: Question) -> dict[str, Any]:
-    return {
+    data: dict[str, Any] = {
         "id": q.id,
         "exam_id": q.exam_id,
         "type": q.type,
@@ -1277,6 +1307,12 @@ def _question_dict(q: Question) -> dict[str, Any]:
         "correct_option": q.correct_option,
         "marks": q.marks,
     }
+    if q.type == CLICK_TO_PLACE_TYPE:
+        cfg = parse_ctp_config(q.config_json)
+        data["mode"] = cfg["mode"]
+        data["items"] = cfg["items"]
+        data["distractors"] = cfg["distractors"]
+    return data
 
 
 def _parse_txt_question_blocks(raw_text: str) -> list[dict[str, Any]]:
@@ -1369,6 +1405,9 @@ def add_question(
             option_d=payload.option_d,
             correct_option=payload.correct_option,
             marks=payload.marks,
+            mode=payload.mode,
+            items=payload.items,
+            distractors=payload.distractors,
         )
     except ValueError as exc:
         _fail(status.HTTP_400_BAD_REQUEST, str(exc))
@@ -1414,6 +1453,9 @@ def update_question(
             option_d=payload.option_d,
             correct_option=payload.correct_option,
             marks=payload.marks,
+            mode=payload.mode,
+            items=payload.items,
+            distractors=payload.distractors,
             existing_images={
                 "a": q.option_a_image,
                 "b": q.option_b_image,
@@ -1490,6 +1532,11 @@ async def upload_question_image(
         _fail(
             status.HTTP_400_BAD_REQUEST,
             "Options C and D are not used for TRUE_FALSE questions.",
+        )
+    if q.type == CLICK_TO_PLACE_TYPE and norm_slot != "question":
+        _fail(
+            status.HTTP_400_BAD_REQUEST,
+            "Only a question image is supported for Click-to-Place questions.",
         )
 
     settings = request.app.state.settings
