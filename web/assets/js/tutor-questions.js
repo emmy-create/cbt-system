@@ -136,6 +136,33 @@ function renderQuestions(data) {
 
   listEl.innerHTML = items
     .map((q, idx) => {
+      if (q.type === "HOT_AREA") {
+        const haBoxes = Array.isArray(q.boxes) ? q.boxes : [];
+        const correctCount = haBoxes.filter((b) => Boolean(b.correct)).length;
+        return `
+      <article class="question-card">
+        <div class="question-card__top">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="badge badge--neutral">Q${idx + 1}</span>
+            <span class="badge badge--active">Hot Area</span>
+            <span class="text-muted" style="font-size:0.84rem; font-weight:600;">${escapeHtml(q.marks)} mark(s)</span>
+            ${correctCount > 1 ? `<span class="ha-choose-badge">Choose ${correctCount}</span>` : ""}
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn--outline btn--sm" data-edit-q="${q.id}">Edit</button>
+            <button type="button" class="btn btn--danger btn--sm" data-delete-q="${q.id}">Delete</button>
+          </div>
+        </div>
+        <p class="question-card__text">${escapeHtml(q.text)}</p>
+        ${q.image_url ? `<img class="q-img-thumb" alt="Hot Area screenshot" data-auth-src="${escapeHtml(q.image_url)}">` : ""}
+        <div class="ha-card-meta">
+          <span>${haBoxes.length} box(es)</span>
+          <span>${correctCount} correct</span>
+          <span>Outlines: ${q.show_outlines === false ? "Hidden before selection" : "Shown"}</span>
+        </div>
+      </article>`;
+      }
+
       if (q.type === "CLICK_TO_PLACE") {
         const isCode = q.mode === "CODE_LINES";
         const ctpItems = Array.isArray(q.items) ? q.items : [];
@@ -273,6 +300,28 @@ function openQuestionModal(q = null) {
   let ctpPreviewPool = [];
   let ctpPreviewPlaced = [];
 
+  let haBoxes =
+    currentType === "HOT_AREA" && Array.isArray(q?.boxes)
+      ? q.boxes.map((b, i) => ({
+          id: String(b.id || `h${i}_${Date.now()}`),
+          x: Number(b.x),
+          y: Number(b.y),
+          w: Number(b.w),
+          h: Number(b.h),
+          correct: Boolean(b.correct),
+        }))
+      : [];
+  let haShowOutlines = currentType === "HOT_AREA" ? q?.show_outlines !== false : true;
+  let haHistory = [];
+  let haSelectedIds = new Set();
+  let haDrawMode = false;
+  let haPreviewMode = false;
+  let haPreviewChosen = new Set();
+  let haZoomPct = 100;
+  let haImageUrl = currentType === "HOT_AREA" ? q?.image_url || null : null;
+  let haImageBlobUrl = null;
+  let haNextTempId = 1;
+
   const imageSlots = ["question", "a", "b", "c", "d"];
   const existingUrls = {
     question: q?.image_url || null,
@@ -308,6 +357,7 @@ function openQuestionModal(q = null) {
               <option value="MULTIPLE_CHOICE" ${currentType === "MULTIPLE_CHOICE" ? "selected" : ""}>Multiple Choice</option>
               <option value="TRUE_FALSE" ${currentType === "TRUE_FALSE" ? "selected" : ""}>True / False</option>
               <option value="CLICK_TO_PLACE" ${currentType === "CLICK_TO_PLACE" ? "selected" : ""}>Click-to-Place</option>
+              <option value="HOT_AREA" ${currentType === "HOT_AREA" ? "selected" : ""}>Hot Area</option>
             </select>
           </div>
           <div class="field">
@@ -385,6 +435,39 @@ function openQuestionModal(q = null) {
           </div>
           <div class="ctp-preview hidden" id="ctp-preview-box"></div>
         </div>
+        <div class="ha-editor hidden" id="ha-editor">
+          <div class="ha-toolbar">
+            <button type="button" class="btn btn--outline btn--sm" id="btn-ha-upload">Upload Screenshot</button>
+            <input type="file" id="ha-file-input" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="hidden">
+            <button type="button" class="btn btn--outline btn--sm" id="btn-ha-detect">Detect again</button>
+            <button type="button" class="btn btn--outline btn--sm" id="btn-ha-draw">Draw box</button>
+            <button type="button" class="btn btn--outline btn--sm" id="btn-ha-correct">Mark correct</button>
+            <button type="button" class="btn btn--outline btn--sm" id="btn-ha-merge">Merge</button>
+            <button type="button" class="btn btn--danger btn--sm" id="btn-ha-delete">Delete</button>
+            <button type="button" class="btn btn--outline btn--sm" id="btn-ha-undo">Undo</button>
+            <button type="button" class="btn btn--outline btn--sm" id="btn-ha-zoom-out">&minus;</button>
+            <span class="ha-zoom-label" id="ha-zoom-label">100%</span>
+            <button type="button" class="btn btn--outline btn--sm" id="btn-ha-zoom-in">+</button>
+            <button type="button" class="btn btn--outline btn--sm" id="btn-ha-preview">Preview as student</button>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.84rem;">
+            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="ha-show-outlines" ${haShowOutlines ? "checked" : ""}>
+              Show box outlines before selection
+            </label>
+            <span class="text-muted" id="ha-status-text">Upload a PNG or JPG screenshot to auto-detect icons and buttons.</span>
+          </div>
+          <div class="ha-zoom-viewport" id="ha-viewport">
+            <div class="empty-state" id="ha-empty" style="padding:28px;">No screenshot uploaded yet.</div>
+            <div class="ha-stage hidden" id="ha-stage">
+              <img class="ha-stage__img" id="ha-stage-img" alt="Hot Area screenshot">
+              <div id="ha-boxes-layer"></div>
+            </div>
+          </div>
+          <div class="text-muted" style="font-size:0.78rem;">
+            Tip: Click a box to select, Shift+click to select multiple for Merge, drag to move, drag the corner square to resize, or click Draw box to drag a new box.
+          </div>
+        </div>
       </form>
     `,
     buttons: [
@@ -406,7 +489,35 @@ function openQuestionModal(q = null) {
 
           let payload;
           const isCtp = type === "CLICK_TO_PLACE";
-          if (isCtp) {
+          const isHa = type === "HOT_AREA";
+          if (isHa) {
+            if (!hasImageForSlot("question") && !haImageBlobUrl) {
+              setAlert(errorEl, "Upload a screenshot (PNG or JPG) for this Hot Area question.", "error");
+              return;
+            }
+            if (!haBoxes.length) {
+              setAlert(errorEl, "Add or detect at least one clickable box.", "error");
+              return;
+            }
+            if (!haBoxes.some((b) => Boolean(b.correct))) {
+              setAlert(errorEl, "Mark at least one box as correct before saving.", "error");
+              return;
+            }
+            payload = {
+              type,
+              text: qText,
+              boxes: haBoxes.map((b) => ({
+                x: Number(b.x.toFixed(4)),
+                y: Number(b.y.toFixed(4)),
+                w: Number(b.w.toFixed(4)),
+                h: Number(b.h.toFixed(4)),
+                correct: Boolean(b.correct),
+              })),
+              show_outlines: Boolean(document.getElementById("ha-show-outlines")?.checked ?? haShowOutlines),
+              correct_option: "",
+              marks: marksVal,
+            };
+          } else if (isCtp) {
             const cleanItems = ctpItems.filter((val) => val.trim() !== "");
             if (cleanItems.length < 2) {
               setAlert(errorEl, "Click-to-Place needs at least 2 answer boxes. Use 'Make boxes' or '+ Add box'.", "error");
@@ -465,7 +576,7 @@ function openQuestionModal(q = null) {
           buttonEl.disabled = true;
           try {
             let targetQuestionId = q?.id;
-            const activeSlots = isCtp ? ["question"] : type === "TRUE_FALSE" ? ["question", "a", "b"] : imageSlots;
+            const activeSlots = isCtp || isHa ? ["question"] : type === "TRUE_FALSE" ? ["question", "a", "b"] : imageSlots;
             if (isEdit) {
               // Upload new images BEFORE clearing text-only checks if an option is switching to image-only.
               for (const slot of activeSlots) {
@@ -850,15 +961,372 @@ function openQuestionModal(q = null) {
     renderCtpPreview();
   });
 
+  const haEditor = modal.bodyEl.querySelector("#ha-editor");
+  const haFileInput = modal.bodyEl.querySelector("#ha-file-input");
+  const haStage = modal.bodyEl.querySelector("#ha-stage");
+  const haStageImg = modal.bodyEl.querySelector("#ha-stage-img");
+  const haBoxesLayer = modal.bodyEl.querySelector("#ha-boxes-layer");
+  const haEmpty = modal.bodyEl.querySelector("#ha-empty");
+  const haStatusText = modal.bodyEl.querySelector("#ha-status-text");
+  const haZoomLabel = modal.bodyEl.querySelector("#ha-zoom-label");
+  const haDrawBtn = modal.bodyEl.querySelector("#btn-ha-draw");
+  const haPreviewBtn = modal.bodyEl.querySelector("#btn-ha-preview");
+  const haUndoBtn = modal.bodyEl.querySelector("#btn-ha-undo");
+  const haShowOutlinesEl = modal.bodyEl.querySelector("#ha-show-outlines");
+  const qImageEditorWrap = modal.bodyEl.querySelector("#q-text").closest(".field").querySelector("[data-img-slot='question']");
+
+  const cloneBoxes = (list) => list.map((b) => ({ ...b }));
+  const pushHaHistory = () => {
+    haHistory.push(cloneBoxes(haBoxes));
+    if (haHistory.length > 30) haHistory.shift();
+  };
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const updateHaStatus = () => {
+    const corr = haBoxes.filter((b) => b.correct).length;
+    const sel = haSelectedIds.size;
+    if (haPreviewMode) {
+      haStatusText.textContent = corr > 1
+        ? `Student Preview \u2022 Choose ${corr} (${haPreviewChosen.size} selected)`
+        : `Student Preview \u2022 Click a box to select (${haPreviewChosen.size} selected)`;
+    } else {
+      haStatusText.textContent = `${haBoxes.length} box(es) \u2022 ${corr} correct${sel ? ` \u2022 ${sel} selected` : ""}`;
+    }
+    haUndoBtn.disabled = haHistory.length === 0;
+  };
+
+  const renderHaStage = () => {
+    const hasSrc = Boolean(haStageImg.getAttribute("src"));
+    haEmpty.classList.toggle("hidden", hasSrc);
+    haStage.classList.toggle("hidden", !hasSrc);
+    haStage.style.width = `${haZoomPct}%`;
+    haZoomLabel.textContent = `${haZoomPct}%`;
+    haStage.classList.toggle("is-drawing", haDrawMode && !haPreviewMode);
+    haDrawBtn.classList.toggle("btn--primary", haDrawMode && !haPreviewMode);
+    haDrawBtn.classList.toggle("btn--outline", !(haDrawMode && !haPreviewMode));
+    haPreviewBtn.classList.toggle("btn--primary", haPreviewMode);
+    haPreviewBtn.classList.toggle("btn--outline", !haPreviewMode);
+    haPreviewBtn.textContent = haPreviewMode ? "Back to editor" : "Preview as student";
+    haBoxesLayer.innerHTML = "";
+
+    const showOutlines = Boolean(haShowOutlinesEl.checked);
+    haBoxes.forEach((box, idx) => {
+      const el = document.createElement("div");
+      el.style.left = `${(box.x * 100).toFixed(4)}%`;
+      el.style.top = `${(box.y * 100).toFixed(4)}%`;
+      el.style.width = `${(box.w * 100).toFixed(4)}%`;
+      el.style.height = `${(box.h * 100).toFixed(4)}%`;
+
+      if (haPreviewMode) {
+        const chosen = haPreviewChosen.has(box.id);
+        el.className = "ha-box ha-box--student";
+        if (!showOutlines && !chosen) el.classList.add("is-hidden-outline");
+        if (chosen) el.classList.add("is-chosen");
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (haPreviewChosen.has(box.id)) haPreviewChosen.delete(box.id);
+          else haPreviewChosen.add(box.id);
+          renderHaStage();
+        });
+      } else {
+        const isSel = haSelectedIds.has(box.id);
+        el.className = `ha-box${box.correct ? " ha-box--correct" : ""}${isSel ? " ha-box--selected" : ""}`;
+        const badge = document.createElement("span");
+        badge.className = "ha-box__badge";
+        badge.textContent = box.correct ? `${idx + 1} \u2713` : String(idx + 1);
+        el.appendChild(badge);
+
+        const handle = document.createElement("span");
+        handle.className = "ha-box__handle";
+        el.appendChild(handle);
+
+        el.addEventListener("pointerdown", (ev) => {
+          if (haDrawMode) return;
+          ev.stopPropagation();
+          ev.preventDefault();
+          const rect = haStage.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+
+          if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
+            if (haSelectedIds.has(box.id)) haSelectedIds.delete(box.id);
+            else haSelectedIds.add(box.id);
+            renderHaStage();
+            return;
+          }
+          if (!haSelectedIds.has(box.id)) {
+            haSelectedIds = new Set([box.id]);
+          }
+          const isResize = ev.target === handle;
+          const startX = ev.clientX;
+          const startY = ev.clientY;
+          const orig = { x: box.x, y: box.y, w: box.w, h: box.h };
+          let moved = false;
+
+          const onMove = (mv) => {
+            const dx = (mv.clientX - startX) / rect.width;
+            const dy = (mv.clientY - startY) / rect.height;
+            if (!moved && (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002)) {
+              pushHaHistory();
+              moved = true;
+            }
+            if (!moved) return;
+            if (isResize) {
+              box.w = Math.max(0.01, Math.min(1 - orig.x, orig.w + dx));
+              box.h = Math.max(0.01, Math.min(1 - orig.y, orig.h + dy));
+            } else {
+              box.x = Math.max(0, Math.min(1 - orig.w, orig.x + dx));
+              box.y = Math.max(0, Math.min(1 - orig.h, orig.y + dy));
+            }
+            el.style.left = `${(box.x * 100).toFixed(4)}%`;
+            el.style.top = `${(box.y * 100).toFixed(4)}%`;
+            el.style.width = `${(box.w * 100).toFixed(4)}%`;
+            el.style.height = `${(box.h * 100).toFixed(4)}%`;
+          };
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            renderHaStage();
+          };
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+        });
+      }
+      haBoxesLayer.appendChild(el);
+    });
+    updateHaStatus();
+  };
+
+  haStage.addEventListener("pointerdown", (ev) => {
+    if (haPreviewMode) return;
+    if (!haDrawMode) {
+      if (ev.target === haStage || ev.target === haBoxesLayer) {
+        haSelectedIds.clear();
+        renderHaStage();
+      }
+      return;
+    }
+    ev.preventDefault();
+    const rect = haStage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const sx = clamp01((ev.clientX - rect.left) / rect.width);
+    const sy = clamp01((ev.clientY - rect.top) / rect.height);
+    const ghost = document.createElement("div");
+    ghost.className = "ha-draw-rect";
+    haBoxesLayer.appendChild(ghost);
+
+    const onMove = (mv) => {
+      const cx = clamp01((mv.clientX - rect.left) / rect.width);
+      const cy = clamp01((mv.clientY - rect.top) / rect.height);
+      const x = Math.min(sx, cx);
+      const y = Math.min(sy, cy);
+      ghost.style.left = `${(x * 100).toFixed(3)}%`;
+      ghost.style.top = `${(y * 100).toFixed(3)}%`;
+      ghost.style.width = `${(Math.abs(cx - sx) * 100).toFixed(3)}%`;
+      ghost.style.height = `${(Math.abs(cy - sy) * 100).toFixed(3)}%`;
+    };
+    const onUp = (up) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      ghost.remove();
+      const cx = clamp01((up.clientX - rect.left) / rect.width);
+      const cy = clamp01((up.clientY - rect.top) / rect.height);
+      const w = Math.abs(cx - sx);
+      const h = Math.abs(cy - sy);
+      if (w >= 0.01 && h >= 0.01) {
+        pushHaHistory();
+        const newId = `htemp_${haNextTempId++}`;
+        haBoxes.push({ id: newId, x: Math.min(sx, cx), y: Math.min(sy, cy), w, h, correct: false });
+        haSelectedIds = new Set([newId]);
+        haDrawMode = false;
+      }
+      renderHaStage();
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  });
+
+  const runHaDetection = async (fileOrBlob) => {
+    haStatusText.textContent = "Detecting icons and buttons...";
+    try {
+      const fd = new FormData();
+      fd.append("file", fileOrBlob, fileOrBlob.name || "screenshot.png");
+      const res = await apiRequest(
+        `/api/tutor/questions/hot-area/detect${buildQuery({ account_id: accountId })}`,
+        { method: "POST", body: fd }
+      );
+      pushHaHistory();
+      haBoxes = (res.boxes || []).map((b, i) => ({
+        id: String(b.id || `hd_${i}_${Date.now()}`),
+        x: Number(b.x),
+        y: Number(b.y),
+        w: Number(b.w),
+        h: Number(b.h),
+        correct: false,
+      }));
+      haSelectedIds.clear();
+      haPreviewMode = false;
+      haPreviewChosen.clear();
+      renderHaStage();
+      showToast(`Detected ${haBoxes.length} box(es).`, "info");
+    } catch (err) {
+      showToast(err.message || "Detection failed.", "error");
+      updateHaStatus();
+    }
+  };
+
+  modal.bodyEl.querySelector("#btn-ha-upload").addEventListener("click", () => haFileInput.click());
+  haFileInput.addEventListener("change", async () => {
+    const file = haFileInput.files?.[0];
+    if (!file) return;
+    const errMsg = validateClientImageFile(file);
+    if (errMsg) {
+      haFileInput.value = "";
+      showToast(errMsg, "error");
+      return;
+    }
+    pendingFiles.question = file;
+    removedSlots.question = false;
+    const objUrl = URL.createObjectURL(file);
+    modalBlobUrls.push(objUrl);
+    haImageBlobUrl = objUrl;
+    haStageImg.src = objUrl;
+    renderHaStage();
+    await runHaDetection(file);
+  });
+
+  modal.bodyEl.querySelector("#btn-ha-detect").addEventListener("click", async () => {
+    if (pendingFiles.question) {
+      await runHaDetection(pendingFiles.question);
+      return;
+    }
+    if (!haImageUrl) {
+      showToast("Upload a screenshot first.", "info");
+      return;
+    }
+    try {
+      const headers = {};
+      const token = getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(haImageUrl, { headers });
+      if (!res.ok) throw new Error("Could not load existing screenshot.");
+      const blob = await res.blob();
+      await runHaDetection(blob);
+    } catch (err) {
+      showToast(err.message || "Could not detect boxes.", "error");
+    }
+  });
+
+  haDrawBtn.addEventListener("click", () => {
+    haPreviewMode = false;
+    haDrawMode = !haDrawMode;
+    renderHaStage();
+  });
+
+  modal.bodyEl.querySelector("#btn-ha-correct").addEventListener("click", () => {
+    if (!haSelectedIds.size) {
+      showToast("Select one or more boxes first.", "info");
+      return;
+    }
+    pushHaHistory();
+    haBoxes.forEach((b) => {
+      if (haSelectedIds.has(b.id)) b.correct = !b.correct;
+    });
+    renderHaStage();
+  });
+
+  modal.bodyEl.querySelector("#btn-ha-delete").addEventListener("click", () => {
+    if (!haSelectedIds.size) {
+      showToast("Select one or more boxes to delete.", "info");
+      return;
+    }
+    pushHaHistory();
+    haBoxes = haBoxes.filter((b) => !haSelectedIds.has(b.id));
+    haSelectedIds.clear();
+    renderHaStage();
+  });
+
+  modal.bodyEl.querySelector("#btn-ha-merge").addEventListener("click", () => {
+    if (haSelectedIds.size < 2) {
+      showToast("Shift+click to select 2 or more boxes to merge.", "info");
+      return;
+    }
+    const chosen = haBoxes.filter((b) => haSelectedIds.has(b.id));
+    const x0 = Math.min(...chosen.map((b) => b.x));
+    const y0 = Math.min(...chosen.map((b) => b.y));
+    const x1 = Math.max(...chosen.map((b) => b.x + b.w));
+    const y1 = Math.max(...chosen.map((b) => b.y + b.h));
+    const mergedId = `hmerge_${haNextTempId++}`;
+    pushHaHistory();
+    haBoxes = haBoxes.filter((b) => !haSelectedIds.has(b.id));
+    haBoxes.push({
+      id: mergedId,
+      x: x0,
+      y: y0,
+      w: x1 - x0,
+      h: y1 - y0,
+      correct: chosen.some((b) => b.correct),
+    });
+    haSelectedIds = new Set([mergedId]);
+    renderHaStage();
+  });
+
+  haUndoBtn.addEventListener("click", () => {
+    if (!haHistory.length) return;
+    haBoxes = haHistory.pop();
+    haSelectedIds.clear();
+    renderHaStage();
+  });
+
+  modal.bodyEl.querySelector("#btn-ha-zoom-out").addEventListener("click", () => {
+    haZoomPct = Math.max(50, haZoomPct - 25);
+    renderHaStage();
+  });
+
+  modal.bodyEl.querySelector("#btn-ha-zoom-in").addEventListener("click", () => {
+    haZoomPct = Math.min(250, haZoomPct + 25);
+    renderHaStage();
+  });
+
+  haPreviewBtn.addEventListener("click", () => {
+    haPreviewMode = !haPreviewMode;
+    haPreviewChosen.clear();
+    haDrawMode = false;
+    renderHaStage();
+  });
+
+  haShowOutlinesEl.addEventListener("change", () => {
+    haShowOutlines = haShowOutlinesEl.checked;
+    renderHaStage();
+  });
+
+  if (currentType === "HOT_AREA" && haImageUrl) {
+    fetchAuthImageObjectUrl(haImageUrl)
+      .then((objUrl) => {
+        if (objUrl) {
+          modalBlobUrls.push(objUrl);
+          haImageBlobUrl = objUrl;
+          haStageImg.src = objUrl;
+          renderHaStage();
+        }
+      })
+      .catch(() => {});
+  }
+
   const syncTypeUi = () => {
     const val = typeSelect.value;
     const isTf = val === "TRUE_FALSE";
     const isCtp = val === "CLICK_TO_PLACE";
-    optionsGrid.classList.toggle("hidden", isCtp);
-    correctWrap.classList.toggle("hidden", isCtp);
+    const isHa = val === "HOT_AREA";
+    optionsGrid.classList.toggle("hidden", isCtp || isHa);
+    correctWrap.classList.toggle("hidden", isCtp || isHa);
     ctpEditor.classList.toggle("hidden", !isCtp);
-    modal.bodyEl.querySelectorAll("[data-mc-only]").forEach((el) => el.classList.toggle("hidden", isTf || isCtp));
-    if (!isCtp) {
+    haEditor.classList.toggle("hidden", !isHa);
+    if (qImageEditorWrap) qImageEditorWrap.classList.toggle("hidden", isHa);
+    modal.bodyEl.querySelectorAll("[data-mc-only]").forEach((el) => el.classList.toggle("hidden", isTf || isCtp || isHa));
+    if (isHa) {
+      renderHaStage();
+    } else if (isCtp) {
+      renderCtpBoxes();
+    } else {
       const corrSel = modal.bodyEl.querySelector("#q-correct");
       Array.from(corrSel.options).forEach((opt) => {
         if (opt.value === "C" || opt.value === "D") opt.disabled = isTf;
@@ -870,8 +1338,6 @@ function openQuestionModal(q = null) {
         if (!a.value.trim()) a.value = "True";
         if (!b.value.trim()) b.value = "False";
       }
-    } else {
-      renderCtpBoxes();
     }
   };
   typeSelect.addEventListener("change", syncTypeUi);

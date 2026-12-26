@@ -24,6 +24,14 @@ from server.app.click_to_place import (
     parse_config as parse_ctp_config,
     parse_placed_ids,
 )
+from server.app.hot_area import (
+    HOT_AREA_TYPE,
+    get_correct_box_ids,
+    is_hot_area_correct,
+    parse_config as parse_ha_config,
+    parse_selected_ids,
+    serialize_boxes_for_student,
+)
 from server.app.models import (
     Answer,
     DEFAULT_GRADE_SCALE,
@@ -145,6 +153,8 @@ def build_attempt_orders(
         if q.type == CLICK_TO_PLACE_TYPE:
             cfg = parse_ctp_config(q.config_json)
             keys = get_shuffled_pool_ids(cfg, rng)
+        elif q.type == HOT_AREA_TYPE:
+            keys = []
         elif q.type == "TRUE_FALSE":
             keys = ["A", "B"]
         else:
@@ -196,6 +206,24 @@ def serialize_question_for_student(
             "slot_count": len(cfg.get("items", [])),
             "pool": pool,
             "placed_ids": list(saved_placed_ids or []),
+            "options": [],
+            "selected_option": None,
+        }
+
+    if question.type == HOT_AREA_TYPE:
+        cfg = parse_ha_config(question.config_json)
+        correct_count = len(get_correct_box_ids(cfg))
+        return {
+            "number": display_number,
+            "id": question.id,
+            "type": question.type,
+            "text": question.text,
+            "image_url": image_url_for(question.id, "question", question.image_path),
+            "marks": question.marks,
+            "show_outlines": bool(cfg.get("show_outlines", True)),
+            "choose_count": correct_count if correct_count > 1 else None,
+            "boxes": serialize_boxes_for_student(cfg),
+            "selected_ids": list(saved_placed_ids or []),
             "options": [],
             "selected_option": None,
         }
@@ -274,6 +302,11 @@ def finalize_attempt(
             cfg = parse_ctp_config(q.config_json)
             placed = parse_placed_ids(ans.answer_json)
             if is_click_to_place_correct(cfg, placed):
+                earned += float(q.marks or 0.0)
+        elif q.type == HOT_AREA_TYPE:
+            cfg = parse_ha_config(q.config_json)
+            sel_ids = parse_selected_ids(ans.answer_json)
+            if is_hot_area_correct(cfg, sel_ids):
                 earned += float(q.marks or 0.0)
         else:
             selected = (ans.selected_option or "").strip().upper()

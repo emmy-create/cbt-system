@@ -3296,3 +3296,180 @@
     font-size: 0.84rem;
   }
 }
+
+/* Hot Area (v1.4) */
+.ha-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
+.ha-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ha-zoom-viewport {
+  width: 100%;
+  max-height: 460px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  padding: 8px;
+  text-align: center;
+}
+
+.ha-stage {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  max-width: none;
+  vertical-align: top;
+  user-select: none;
+  touch-action: none;
+}
+
+.ha-stage.is-drawing {
+  cursor: crosshair;
+}
+
+.ha-stage__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.ha-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border-radius: 3px;
+  padding: 0;
+  cursor: move;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.ha-box--correct {
+  border-color: var(--accent-green);
+  background: color-mix(in srgb, var(--accent-green) 22%, transparent);
+}
+
+.ha-box--selected {
+  box-shadow: 0 0 0 2px var(--accent-orange);
+  z-index: 3;
+}
+
+.ha-box__badge {
+  position: absolute;
+  top: -10px;
+  left: -2px;
+  padding: 1px 5px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  border-radius: 3px;
+  background: var(--color-primary);
+  color: var(--text-inverse);
+  pointer-events: none;
+}
+
+.ha-box--correct .ha-box__badge {
+  background: var(--accent-green);
+}
+
+.ha-box__handle {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--accent-orange);
+  border: 1px solid var(--surface-card);
+  cursor: nwse-resize;
+  z-index: 4;
+}
+
+.ha-draw-rect {
+  position: absolute;
+  border: 2px dashed var(--accent-orange);
+  background: color-mix(in srgb, var(--accent-orange) 16%, transparent);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Student Hot Area */
+.ha-student {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ha-student-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ha-choose-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-blue-soft);
+  color: var(--color-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.ha-box--student {
+  cursor: pointer;
+}
+
+.ha-box--student.is-hidden-outline {
+  border-color: transparent;
+  background: transparent;
+}
+
+.ha-box--student.is-hidden-outline:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+.ha-box--student.is-chosen {
+  border-color: var(--accent-green);
+  border-width: 3px;
+  background: color-mix(in srgb, var(--accent-green) 24%, transparent);
+  box-shadow: 0 0 0 2px var(--surface-card);
+  z-index: 3;
+}
+
+.ha-zoom-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 44px;
+  text-align: center;
+}
+
+.ha-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 6px;
+}

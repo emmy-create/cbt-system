@@ -185,7 +185,136 @@ function renderGrid() {
 
 function formatQuestionType(type) {
   if (type === "CLICK_TO_PLACE") return "Click-to-Place";
+  if (type === "HOT_AREA") return "Hot Area";
   return String(type || "MULTIPLE_CHOICE").replaceAll("_", " ");
+}
+
+function renderHotAreaQuestion(q) {
+  const boxes = Array.isArray(q.boxes) ? q.boxes : [];
+  const showOutlines = Boolean(q.show_outlines);
+  const chooseCount = q.choose_count && Number(q.choose_count) > 1 ? Number(q.choose_count) : null;
+
+  const pendingVal = pendingSelection.get(q.id);
+  const confirmedVal = confirmedAnswers.get(q.id);
+  const activeSelected = Array.isArray(pendingVal)
+    ? pendingVal
+    : Array.isArray(confirmedVal)
+      ? confirmedVal
+      : [];
+  const chosenSet = new Set(activeSelected.map(String));
+
+  const wrap = document.createElement("div");
+  wrap.className = "ha-student";
+
+  const controls = document.createElement("div");
+  controls.className = "ha-student-controls";
+
+  const infoWrap = document.createElement("div");
+  infoWrap.style.display = "flex";
+  infoWrap.style.alignItems = "center";
+  infoWrap.style.gap = "8px";
+  infoWrap.style.flexWrap = "wrap";
+  if (chooseCount) {
+    const badge = document.createElement("span");
+    badge.className = "ha-choose-badge";
+    badge.textContent = `Choose ${chooseCount}`;
+    infoWrap.appendChild(badge);
+  }
+  const hint = document.createElement("span");
+  hint.className = "text-muted";
+  hint.style.fontSize = "0.84rem";
+  hint.textContent = `${activeSelected.length} selected \u2022 Click a box to select or unselect`;
+  infoWrap.appendChild(hint);
+  controls.appendChild(infoWrap);
+
+  let zoomPct = 100;
+  const zoomGroup = document.createElement("div");
+  zoomGroup.style.display = "flex";
+  zoomGroup.style.alignItems = "center";
+  zoomGroup.style.gap = "4px";
+  const btnOut = document.createElement("button");
+  btnOut.type = "button";
+  btnOut.className = "btn btn--outline btn--sm";
+  btnOut.textContent = "\u2212";
+  btnOut.title = "Zoom out";
+  const zoomLabel = document.createElement("span");
+  zoomLabel.className = "ha-zoom-label";
+  zoomLabel.textContent = "100%";
+  const btnIn = document.createElement("button");
+  btnIn.type = "button";
+  btnIn.className = "btn btn--outline btn--sm";
+  btnIn.textContent = "+";
+  btnIn.title = "Zoom in";
+  const btnReset = document.createElement("button");
+  btnReset.type = "button";
+  btnReset.className = "btn btn--outline btn--sm";
+  btnReset.textContent = "Reset";
+  zoomGroup.append(btnOut, zoomLabel, btnIn, btnReset);
+  controls.appendChild(zoomGroup);
+  wrap.appendChild(controls);
+
+  const viewport = document.createElement("div");
+  viewport.className = "ha-zoom-viewport";
+  const stage = document.createElement("div");
+  stage.className = "ha-stage";
+  stage.style.width = `${zoomPct}%`;
+
+  const applyZoom = (next) => {
+    zoomPct = Math.max(50, Math.min(250, next));
+    stage.style.width = `${zoomPct}%`;
+    zoomLabel.textContent = `${zoomPct}%`;
+  };
+  btnOut.addEventListener("click", () => applyZoom(zoomPct - 25));
+  btnIn.addEventListener("click", () => applyZoom(zoomPct + 25));
+  btnReset.addEventListener("click", () => applyZoom(100));
+
+  const img = document.createElement("img");
+  img.className = "ha-stage__img";
+  img.alt = `Question ${q.number} screenshot`;
+  if (q.image_url) {
+    getExamImageObjectUrl(q.image_url)
+      .then((objUrl) => {
+        if (objUrl) img.src = objUrl;
+      })
+      .catch(() => {
+        img.alt = "Image unavailable (check connection)";
+      });
+  }
+  stage.appendChild(img);
+
+  boxes.forEach((box) => {
+    const bid = String(box.id);
+    const isChosen = chosenSet.has(bid);
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "ha-box ha-box--student";
+    if (!showOutlines && !isChosen) {
+      el.classList.add("is-hidden-outline");
+    }
+    if (isChosen) {
+      el.classList.add("is-chosen");
+    }
+    el.setAttribute("aria-pressed", isChosen ? "true" : "false");
+    el.style.left = `${(Number(box.x) * 100).toFixed(4)}%`;
+    el.style.top = `${(Number(box.y) * 100).toFixed(4)}%`;
+    el.style.width = `${(Number(box.w) * 100).toFixed(4)}%`;
+    el.style.height = `${(Number(box.h) * 100).toFixed(4)}%`;
+    el.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const next = chosenSet.has(bid)
+        ? activeSelected.filter((id) => String(id) !== bid)
+        : [...activeSelected, bid];
+      saveHotArea(q.id, next);
+    });
+    stage.appendChild(el);
+  });
+
+  viewport.appendChild(stage);
+  wrap.appendChild(viewport);
+
+  qOptionsEl.innerHTML = "";
+  qOptionsEl.appendChild(wrap);
 }
 
 function renderClickToPlaceQuestion(q) {
@@ -284,10 +413,10 @@ function renderQuestion() {
   qTypeBadgeEl.textContent = formatQuestionType(q.type);
   qTextEl.textContent = q.text;
 
-  // Render optional question image cleanly (click to zoom).
+  // Render optional question image cleanly (click to zoom). Hot Area renders its own interactive stage.
   const existingQImg = document.getElementById("q-image-wrap");
   if (existingQImg) existingQImg.remove();
-  if (q.image_url) {
+  if (q.image_url && q.type !== "HOT_AREA") {
     const wrap = document.createElement("div");
     wrap.id = "q-image-wrap";
     wrap.className = "exam-q-image-wrap";
@@ -304,6 +433,13 @@ function renderQuestion() {
 
   if (q.type === "CLICK_TO_PLACE") {
     renderClickToPlaceQuestion(q);
+    btnPrev.disabled = currentIndex === 0;
+    btnNext.disabled = currentIndex >= examState.questions.length - 1;
+    return;
+  }
+
+  if (q.type === "HOT_AREA") {
+    renderHotAreaQuestion(q);
     btnPrev.disabled = currentIndex === 0;
     btnNext.disabled = currentIndex >= examState.questions.length - 1;
     return;
@@ -506,10 +642,14 @@ function installLockdownListeners() {
 }
 
 async function sendAnswerToServer(questionId, answerValue) {
-  const isCtp = Array.isArray(answerValue);
-  const body = isCtp
-    ? { question_id: questionId, placed_ids: answerValue }
-    : { question_id: questionId, selected_option: answerValue };
+  const qObj = examState ? examState.questions.find((item) => item.id === questionId) : null;
+  const isHotArea = Boolean(qObj && qObj.type === "HOT_AREA");
+  const isList = Array.isArray(answerValue);
+  const body = isHotArea
+    ? { question_id: questionId, selected_ids: answerValue }
+    : isList
+      ? { question_id: questionId, placed_ids: answerValue }
+      : { question_id: questionId, selected_option: answerValue };
   try {
     const res = await apiRequest(`/api/student/attempts/${attemptId}/answers`, {
       method: "PUT",
@@ -521,13 +661,19 @@ async function sendAnswerToServer(questionId, answerValue) {
     if (res && res.saved) {
       retryQueue.delete(questionId);
       const cur = pendingSelection.get(questionId);
-      const samePending = isCtp
+      const samePending = isList
         ? Array.isArray(cur) && JSON.stringify(cur) === JSON.stringify(answerValue)
         : cur === answerValue;
       if (samePending || cur === undefined) {
         pendingSelection.delete(questionId);
       }
-      if (isCtp) {
+      if (isHotArea) {
+        if (Array.isArray(res.selected_ids) && res.selected_ids.length > 0) {
+          confirmedAnswers.set(questionId, res.selected_ids);
+        } else {
+          confirmedAnswers.delete(questionId);
+        }
+      } else if (isList) {
         if (Array.isArray(res.placed_ids) && res.placed_ids.length > 0) {
           confirmedAnswers.set(questionId, res.placed_ids);
         } else {
@@ -569,6 +715,13 @@ async function saveClickToPlace(questionId, placedIds) {
   setSaveStatus("Saving...", "pending");
   renderQuestion();
   await sendAnswerToServer(questionId, placedIds.slice());
+}
+
+async function saveHotArea(questionId, selectedIds) {
+  pendingSelection.set(questionId, selectedIds.slice());
+  setSaveStatus("Saving...", "pending");
+  renderQuestion();
+  await sendAnswerToServer(questionId, selectedIds.slice());
 }
 
 async function flushRetries() {

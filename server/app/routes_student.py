@@ -33,6 +33,13 @@ from server.app.click_to_place import (
     parse_placed_ids,
     validate_student_placed_ids,
 )
+from server.app.hot_area import (
+    HOT_AREA_TYPE,
+    is_hot_area_correct,
+    parse_config as parse_ha_config,
+    parse_selected_ids,
+    validate_student_selected_ids,
+)
 from server.app.models import Answer, Course, Enrollment, Exam, ExamAttempt, Question, Student, utc_now
 from server.app.security import create_access_token, verify_client_token
 
@@ -56,6 +63,7 @@ class SaveAnswerRequest(BaseModel):
     question_id: int
     selected_option: str = ""
     placed_ids: list[str] | None = None
+    selected_ids: list[str] | None = None
 
 
 class ReportViolationRequest(BaseModel):
@@ -133,6 +141,13 @@ def _build_attempt_payload(
                 answers_map[str(qid)] = placed
             serialized_questions.append(
                 serialize_question_for_student(q, keys, idx, saved_placed_ids=placed)
+            )
+        elif q.type == HOT_AREA_TYPE:
+            sel_ids = parse_selected_ids(ans.answer_json) if ans else []
+            if sel_ids:
+                answers_map[str(qid)] = sel_ids
+            serialized_questions.append(
+                serialize_question_for_student(q, [], idx, saved_placed_ids=sel_ids)
             )
         else:
             keys = option_order.get(str(qid)) or ["A", "B", "C", "D"]
@@ -576,6 +591,49 @@ def save_answer(
             "answered_count": answered_count,
         }
 
+    if question.type == HOT_AREA_TYPE:
+        cfg = parse_ha_config(question.config_json)
+        raw_ids = payload.selected_ids if payload.selected_ids is not None else (payload.placed_ids or [])
+        try:
+            cleaned_selected = validate_student_selected_ids(cfg, raw_ids)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        if not cleaned_selected:
+            if existing is not None:
+                db.delete(existing)
+        elif existing is None:
+            db.add(
+                Answer(
+                    attempt_id=attempt.id,
+                    question_id=payload.question_id,
+                    selected_option="",
+                    answer_json=json.dumps(cleaned_selected),
+                    saved_at=utc_now(),
+                )
+            )
+        else:
+            existing.selected_option = ""
+            existing.answer_json = json.dumps(cleaned_selected)
+            existing.saved_at = utc_now()
+        commit_with_retry(db)
+
+        answered_count = int(
+            db.execute(
+                select(func.count(Answer.question_id)).where(Answer.attempt_id == attempt.id)
+            ).scalar_one()
+        )
+        return {
+            "saved": True,
+            "attempt_id": attempt.id,
+            "question_id": payload.question_id,
+            "selected_ids": cleaned_selected,
+            "answered_count": answered_count,
+        }
+
     selected = (payload.selected_option or "").strip().upper()
     option_order: dict[str, list[str]] = json.loads(attempt.option_order_json or "{}")
     valid_keys = [k.upper() for k in option_order.get(str(payload.question_id), ["A", "B", "C", "D"])]
@@ -778,6 +836,10 @@ def attempt_result(
         if q.type == CLICK_TO_PLACE_TYPE:
             cfg = parse_ctp_config(q.config_json)
             if is_click_to_place_correct(cfg, parse_placed_ids(ans.answer_json)):
+                correct_count += 1
+        elif q.type == HOT_AREA_TYPE:
+            cfg = parse_ha_config(q.config_json)
+            if is_hot_area_correct(cfg, parse_selected_ids(ans.answer_json)):
                 correct_count += 1
         elif (ans.selected_option or "").strip().upper() == (q.correct_option or "").strip().upper():
             correct_count += 1
