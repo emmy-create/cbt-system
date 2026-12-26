@@ -1,6 +1,7 @@
 # PROGRESS
-## Current phase: Version 1.4 - Hot Area Questions (third part, done; ready for next task)
+## Current phase: Version 1.4 - PAUSED (tag `v1.4-pause`, ready to resume at Phase 8C / verification)
 ## Done
+- Paused cleanly on 2026-12-26 at v1.4 with **134/134 `pytest` tests passing** (0 failed, 0 errors, 14 warnings in 230.25s) and verified no secrets, private keys, or real data are tracked by Git.
 - Checked Python 3.12 and Git installation
 - Initialized Git repository (`main`) and created `phase-0-setup` branch
 - Created project directory layout and `.gitignore`
@@ -37,18 +38,53 @@
 - Version 1.4 (`v14-click-to-place`): Added `CLICK_TO_PLACE` question type (second part) with `WORDS` and `CODE_LINES` modes. Added schema v6 migration (`CURRENT_SCHEMA_VERSION=6`) in `server/app/db.py` with nullable `questions.config_json` and `answers.answer_json` in `server/app/models.py` (safety SQLite backup before migration). Added `server/app/click_to_place.py` (random opaque box IDs, validation preserving spaces/indentation for `CODE_LINES`, shuffling, automatic all-or-nothing grading where identical words/lines are interchangeable and distractors always score 0). Updated `server/app/routes_tutor.py` (CRUD, question image allowed, option A–D image slots rejected), `server/app/exam_engine.py` (shuffled pool per student, correct order never sent to browser during exam, grading), and `server/app/routes_student.py` (save/clear `placed_ids`, refresh/resume persistence, `allow_review` correct count). Updated Tutor Questions editor (`web/assets/js/tutor-questions.js`: mode picker, Make boxes, Split, Join, wrong boxes, shuffled Preview, question image), Student exam UI (`web/assets/js/student-exam.js`: click-to-place, click-to-return, Clear, offline retry queue, monospace `white-space: pre` for code, never executed), and tokenized responsive styles in `web/assets/css/app.css`. Added `tests/test_v14_click_to_place.py` (3 tests) and updated schema v6 assertions in `tests/test_fix2_departments_courses_terms.py` and `tests/test_v14_image_questions.py`. Updated `PROJECT_PLAN.md` (Sections 16 & 18). Full suite: 131 passed (129 + 2 re-verified after fixing schema assertion & tokenized CSS), 0 failed, 0 errors.
 - Version 1.4 (`v14-hot-area`): Added `HOT_AREA` question type (third part) reusing `questions.config_json`, `answers.answer_json`, and `data/question_images/` (no DB migration). Added `pillow` to `requirements.txt` and created `server/app/hot_area.py` with offline pure-Python icon/button detection (Nuitka-friendly, light and dark screenshots), normalized `0..1` coordinates, opaque box IDs, validation requiring >= 1 box and >= 1 correct box, and exact-set grading. Added `POST /api/tutor/questions/hot-area/detect` and `HOT_AREA` CRUD/validation in `server/app/routes_tutor.py` (option A–D image slots rejected). Updated `server/app/exam_engine.py` and `server/app/routes_student.py` (strips `correct` flags from student payload, sends `show_outlines` and `choose_count`, immediate save/unselect surviving refresh/resume, grading, `allow_review` counts). Updated Tutor Questions editor (`web/assets/js/tutor-questions.js`: upload screenshot with auto-detect, detect again, draw, move, resize, merge, delete, undo, zoom, show/hide outlines toggle default ON, preview as student, mark correct), Student exam UI (`web/assets/js/student-exam.js`: percentage-aligned clickable boxes with zoom controls, `"Choose N"` badge, hidden outlines support, click to select/unselect, in-memory retry queue), and tokenized styles in `web/assets/css/app.css`. Added `tests/test_v14_hot_area.py` (3 tests covering dark/light PNG & JPG detection, CRUD/validation, no `correct` leak, exact-set grading, refresh/resume, image access rules, backup `.images.zip`, and Excel export). Updated `PROJECT_PLAN.md` (Sections 16 & 18). Full suite: 134 passed (131 existing + 3 new), 0 failed, 0 errors.
 ## Next (in order)
-- Phase 8C: Server installer
-- Phase 9: Cloud backup
+### Not yet tested
+- Electron client unit tests (`client/test/lockdown.test.js`, `client/test/release-codes.test.js`), `npm install`, and `.exe` build (Node.js/npm is not yet installed on this machine's PATH).
+- Electron client live kiosk lockdown, 3-violation auto-submit, network-disconnect overlay/reconnect, offline release-code unlock (`ms-settings:network`), and hidden exit shortcut on a real Windows PC.
+- Version 1.4 question types (Image Questions, Click-to-Place, Hot Area) inside the Electron client across small and large screens and zoom levels.
+- Manual end-to-end browser QA pass on v1.4 Tutor/Student UI for Image Questions, Click-to-Place, and Hot Area (only automated pytest checks have run for v1.4 so far).
+- Optional mDNS discovery (`zeroconf` not installed; UDP broadcast is active by default).
+- Full live-network multi-PC load test (only the single-machine simulated 500-student script has been run).
+
+### Remaining work
+- **Clean-install check**: verify installing the server and client from scratch on a clean Windows PC (no existing `.venv`, DB, or dev tools).
+- **Nuitka build**: package the Python server into a standalone executable with Nuitka (note: `hot_area.py` was designed to be Nuitka-friendly using Pillow + pure Python).
+- **Second-PC test**: run the server on PC 1 and the Electron client (plus browser instructor view) on PC 2 over a real LAN to verify auto-discovery, exam flow, network disconnect/reconnect, release codes, and silent install.
+- **Update-over-old-version test**: verify upgrading over an older installation/database preserves existing DB records, `data/question_images/`, backups, and licence without data loss.
+- Build the Electron Windows installer (`client\build-installer.bat`) on a machine with Node.js LTS.
+- Phase 8C: Server installer (Inno Setup bundling server executable and dependencies).
+- Phase 9: Cloud backup (admin cloud link setup, manual/scheduled upload).
+- Phase 10: Final polish, QA, accessibility, and user guide.
+
 ## Known problems
 - `server/app/security.py` (`validate_email()`) enforces `name@domain.tld` format (unchanged per owner rule).
-- Local backups and cloud backup link endpoints are not yet implemented (Phases 8 and 9).
-- Node.js/npm is not yet installed on this machine's PATH (required to run `npm install` and `npm start` inside `client/`).
+- Cloud backup (Phase 9) is not yet implemented (local SQLite + `.images.zip` backups and restore are complete from Phase 8A / v1.4).
+- Node.js/npm is not yet installed on this machine's PATH (required to run `npm install`, `npm test`, `npm start`, and `build-installer.bat` inside `client/`).
 - Optional Python `zeroconf` package is not installed; UDP broadcast discovery is active by default and mDNS advertising activates automatically if `zeroconf` is installed.
+- `cbt-system.zip` (an old Phase 1B snapshot containing no secrets/keys/data) is still tracked in Git; consider removing it when resuming if no longer needed.
+- `pytest` emits 14 non-failing warnings: 1 `StarletteDeprecationWarning` (`httpx` vs `httpx2`) and 13 `InsecureKeyLengthWarning` warnings from a short 22-byte test HMAC key in `tests/test_phase4.py`.
+
 ## How to run and test
-- Initialise DB: `.venv\Scripts\python.exe -m server.app.db`
-- Seed DB (dev mode): `$env:CBT_DEV="1"; .\.venv\Scripts\python.exe -m server.app.seed` (add `--reset` to wipe and reload)
-- Run server: `run.bat` (or `.venv\Scripts\python.exe -m server.app.main`)
-- Run smoke check (server running with `CBT_DEV=1` and seeded DB): `.venv\Scripts\python.exe tools\smoke_check.py`
-- Run tests: `run_tests.bat` (or `.venv\Scripts\python.exe -m pytest`)
-- Run load test (500 simulated students): `.venv\Scripts\python.exe tools\load_test.py --students 500 --duration 25 --answers 8`
-- Regenerate fake data: `.venv\Scripts\python.exe tools\make_fake_data.py`
+- **Always use the Python 3.12 `.venv` inside `C:\CBT-System`** (never use `py` or the machine's default Python 3.15).
+- **Start the server (normal/production mode)** — type in **PowerShell** (or Command Prompt) inside `C:\CBT-System`:
+  - `.\run.bat` (or double-click `C:\CBT-System\run.bat` in **File Explorer**)
+  - Or directly: `.\.venv\Scripts\python.exe -m server.app.main`
+- **Start the server with the GUI control window** — double-click `C:\CBT-System\start-control-window.bat` in **File Explorer**, or type in **PowerShell** inside `C:\CBT-System`:
+  - `.\start-control-window.bat`
+- **Start the server in dev mode** (enables `/docs`, browser student login, `/__dev/preview`, and dev licence) — type in **PowerShell** inside `C:\CBT-System`:
+  - `$env:CBT_DEV="1"; .\.venv\Scripts\python.exe -m server.app.main`
+- **Initialise DB** — type in **PowerShell** inside `C:\CBT-System`:
+  - `.\.venv\Scripts\python.exe -m server.app.db`
+- **Seed DB with fake dev data** (add `--reset` to wipe and reload) — type in **PowerShell** inside `C:\CBT-System`:
+  - `$env:CBT_DEV="1"; .\.venv\Scripts\python.exe -m server.app.seed`
+- **Run the full test suite (pytest)** — type in **PowerShell** (or Command Prompt) inside `C:\CBT-System`:
+  - `.\run_tests.bat` (or double-click `C:\CBT-System\run_tests.bat` in **File Explorer**)
+  - Or directly: `.\.venv\Scripts\python.exe -m pytest`
+- **Run the smoke check** (while server is running in another PowerShell window with `CBT_DEV=1` and a seeded DB) — type in **PowerShell** inside `C:\CBT-System`:
+  - `.\.venv\Scripts\python.exe tools\smoke_check.py`
+- **Run the load test (500 simulated students)** — type in **PowerShell** inside `C:\CBT-System`:
+  - `.\.venv\Scripts\python.exe tools\load_test.py --students 500 --duration 25 --answers 8`
+- **Run Electron client tests** (once Node.js LTS is installed) — type in **PowerShell** inside `C:\CBT-System\client`:
+  - `npm install; npm test`
+- **Regenerate fake sample data** — type in **PowerShell** inside `C:\CBT-System`:
+  - `.\.venv\Scripts\python.exe tools\make_fake_data.py`
