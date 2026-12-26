@@ -7,5 +7,6 @@ PyJWT
 python-multipart
 openpyxl
 cryptography
+pillow
 pytest
 httpx

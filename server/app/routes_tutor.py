@@ -40,10 +40,18 @@ from server.app.click_to_place import (
     parse_config as parse_ctp_config,
     validate_and_build_config as validate_ctp_config,
 )
+from server.app.hot_area import (
+    HOT_AREA_TYPE,
+    detect_boxes as detect_hot_area_boxes,
+    parse_config as parse_ha_config,
+    validate_and_build_config as validate_ha_config,
+)
 from server.app.question_images import (
+    MAX_QUESTION_IMAGE_BYTES,
     SLOT_TO_COLUMN,
     collect_question_image_names,
     delete_question_image_file,
+    detect_image_format,
     image_url_for,
     normalize_slot,
     read_and_save_question_image,
@@ -94,7 +102,7 @@ VALID_EXAM_TYPES = {
     "ASSIGNMENT": "Assignment",
     "EXAM": "Exam",
 }
-VALID_QUESTION_TYPES = {"MULTIPLE_CHOICE", "TRUE_FALSE", CLICK_TO_PLACE_TYPE}
+VALID_QUESTION_TYPES = {"MULTIPLE_CHOICE", "TRUE_FALSE", CLICK_TO_PLACE_TYPE, HOT_AREA_TYPE}
 VALID_MC_OPTIONS = {"A", "B", "C", "D"}
 VALID_TF_OPTIONS = {"A", "B"}
 VALID_LEVELS = {100, 200, 300, 400, 500}
@@ -348,6 +356,8 @@ class QuestionPayload(BaseModel):
     mode: str | None = None
     items: list[Any] | None = None
     distractors: list[Any] | None = None
+    boxes: list[Any] | None = None
+    show_outlines: bool = True
 
 
 class BulkQuestionTextRequest(BaseModel):
@@ -1211,6 +1221,8 @@ def _validate_question_data(
     mode: str | None = None,
     items: list[Any] | None = None,
     distractors: list[Any] | None = None,
+    boxes: list[Any] | None = None,
+    show_outlines: bool = True,
     existing_images: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
     import json as _json
@@ -1218,7 +1230,7 @@ def _validate_question_data(
     norm_type = q_type.strip().upper().replace(" ", "_").replace("-", "_")
     if norm_type not in VALID_QUESTION_TYPES:
         raise ValueError(
-            "Question type must be MULTIPLE_CHOICE, TRUE_FALSE, or CLICK_TO_PLACE."
+            "Question type must be MULTIPLE_CHOICE, TRUE_FALSE, CLICK_TO_PLACE, or HOT_AREA."
         )
     clean_text = text.strip()
     if not clean_text:
@@ -1231,6 +1243,20 @@ def _validate_question_data(
         cfg = validate_ctp_config(mode=mode, items=items, distractors=distractors)
         return {
             "type": CLICK_TO_PLACE_TYPE,
+            "text": clean_text,
+            "option_a": "",
+            "option_b": "",
+            "option_c": None,
+            "option_d": None,
+            "correct_option": "",
+            "config_json": _json.dumps(cfg),
+            "marks": float(marks),
+        }
+
+    if norm_type == HOT_AREA_TYPE:
+        cfg = validate_ha_config(boxes=boxes, show_outlines=show_outlines)
+        return {
+            "type": HOT_AREA_TYPE,
             "text": clean_text,
             "option_a": "",
             "option_b": "",
@@ -1312,6 +1338,10 @@ def _question_dict(q: Question) -> dict[str, Any]:
         data["mode"] = cfg["mode"]
         data["items"] = cfg["items"]
         data["distractors"] = cfg["distractors"]
+    elif q.type == HOT_AREA_TYPE:
+        cfg = parse_ha_config(q.config_json)
+        data["show_outlines"] = cfg["show_outlines"]
+        data["boxes"] = cfg["boxes"]
     return data
 
 
@@ -1408,6 +1438,8 @@ def add_question(
             mode=payload.mode,
             items=payload.items,
             distractors=payload.distractors,
+            boxes=payload.boxes,
+            show_outlines=payload.show_outlines,
         )
     except ValueError as exc:
         _fail(status.HTTP_400_BAD_REQUEST, str(exc))
@@ -1456,6 +1488,8 @@ def update_question(
             mode=payload.mode,
             items=payload.items,
             distractors=payload.distractors,
+            boxes=payload.boxes,
+            show_outlines=payload.show_outlines,
             existing_images={
                 "a": q.option_a_image,
                 "b": q.option_b_image,
@@ -1538,6 +1572,11 @@ async def upload_question_image(
             status.HTTP_400_BAD_REQUEST,
             "Only a question image is supported for Click-to-Place questions.",
         )
+    if q.type == HOT_AREA_TYPE and norm_slot != "question":
+        _fail(
+            status.HTTP_400_BAD_REQUEST,
+            "Only a question screenshot is supported for Hot Area questions.",
+        )
 
     settings = request.app.state.settings
     new_filename = await read_and_save_question_image(file, settings)
@@ -1611,6 +1650,25 @@ def remove_question_image(
     db.refresh(q)
     delete_question_image_file(request.app.state.settings, old_filename)
     return _question_dict(q)
+
+
+@router.post("/questions/hot-area/detect")
+async def detect_hot_area_endpoint(
+    file: UploadFile = File(...),
+    _current_user: User = Depends(require_tutor),
+) -> dict[str, Any]:
+    """Offline detect clickable icon/button boxes on an uploaded PNG/JPG screenshot."""
+    data = await file.read(MAX_QUESTION_IMAGE_BYTES + 1)
+    if len(data) == 0:
+        _fail(status.HTTP_400_BAD_REQUEST, "Uploaded image file is empty.")
+    if len(data) > MAX_QUESTION_IMAGE_BYTES:
+        _fail(status.HTTP_400_BAD_REQUEST, "Image file exceeds the 2 MB maximum size.")
+    detect_image_format(data)
+    try:
+        boxes = detect_hot_area_boxes(data)
+    except Exception as exc:
+        _fail(status.HTTP_400_BAD_REQUEST, f"Could not analyze screenshot: {exc}")
+    return {"boxes": boxes}
 
 
 @router.get("/questions/template.xlsx")
